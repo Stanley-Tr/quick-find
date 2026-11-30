@@ -68,6 +68,10 @@ All UI components consume semantic CSS custom properties bound to `<html data-th
   - Clicking the same top-left Sidebar Toggle opens the rail as a smooth slide-over drawer (`max-w-[85vw]`), closing automatically on view selection or backdrop click.
 - **Collapsed Untagged Indicator**: Whenever the left rail is hidden (either narrow mode or manually collapsed in wide mode) and `untaggedCount > 0`, show a subtle 8px amber dot on the corner of the sidebar toggle icon.
 
+- **Settings Entry & Layout (Mainstream Desktop Pattern — VS Code / Obsidian / Linear / Windows 11)**:
+  - **Icon-only Gear Button** (no text label, no heavy border, subtle hover surface + tooltip `设置 Ctrl+,`): anchored at the **bottom-left of the sidebar** when expanded, and surfaced as a quiet icon-only button beside `+ Add` in the top bar only when the sidebar is collapsed or in narrow mode.
+  - **Settings Modal**: Fixed-height left category nav + right **Setting Rows** separated by hairlines (`Left: title + muted one-line description` / `Right: modern toggle switch, select dropdown, hotkey input, or action button`), with **mini-window thumbnail previews** for the 4 built-in themes.
+
 ---
 
 ## 5. Internationalization (i18n)

@@ -44,8 +44,9 @@
 
 ## 4. 当前进度与下一步交接
 
-- **已完成**：需求对齐、Functional Spec、Architecture Spec、`PRODUCT.md`、`DESIGN.md`、终版交互原型 v3 全部定稿并推送至 `main`。
+- **已完成**：
+  - 需求对齐、Functional Spec、Architecture Spec、`PRODUCT.md`、`DESIGN.md`、终版交互原型 v3 全部定稿。
+  - **阶段 1**：pnpm Monorepo 初始化（`packages/core`、`packages/mcp-server`、`apps/desktop` 骨架）与 `@quick-find/core` 共享核心层（SQLite WAL/FK/迁移、路径/网址规范化、并发去重、N 层标签树强管控、搜索/排序/统计、文件重定位、JSON 备份恢复、7 天滚动快照）及 28 项 Vitest 单元测试全部通过并推送至 `main`。
 - **下一步**：
-  1. **阶段 1**：初始化 pnpm Monorepo 与共享核心层 `packages/core` + 全覆盖 Vitest 单元测试。
-  2. **阶段 2**：实现 `packages/mcp-server`（标准 `stdio`）+ MCP 协议级集成测试。
-  3. **阶段 3**：实现 `apps/desktop`（Electron + React + 4 主题 + zh-CN/en + 双形态打包）并用 `impeccable` 执行 `detect` / `polish` / `harden` 收尾审查。
+  1. **阶段 2**：实现 `packages/mcp-server`（标准 `stdio`）+ MCP 协议级集成测试（待用户确认后启动）。
+  2. **阶段 3**：实现 `apps/desktop`（Electron + React + 4 主题 + zh-CN/en + 双形态打包）并用 `impeccable` 执行 `detect` / `polish` / `harden` 收尾审查。

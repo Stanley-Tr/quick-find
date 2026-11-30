@@ -32,9 +32,10 @@ Unlike cloud bookmark managers or full-text desktop search engines, Quick Find (
 
 ## Capabilities and Constraints
 
-- **Core capabilities**: Add local files or URLs (optional description/tags); multi-keyword AND search across title, filename, full description, tags, and path/URL; multi-tag AND filtering; full-detail display in results (complete path/URL, full description, all tags); edit metadata; unified tag rename (auto-merge with prompt on conflict) and tag delete; pin/unpin; automatic usage tracking (`open_count`, `last_opened_at`) and sort switching (最近活跃 / 最常用 / 最近添加); remove record without deleting local file; broken-file relocation with conflict protection; JSON backup export.
+- **Core capabilities**: Add local files or URLs (optional description/tags); multi-keyword AND search across title, filename, full description, tag paths, and path/URL; unlimited-depth (N-level) hierarchical tag tree with parent-includes-children filtering; built-in "待整理" (untagged) view; full-detail display in results (complete path/URL, full description, all tag paths); edit metadata; governed tag tree management (explicit create with parent selection, unified rename, move parent with cycle protection, auto-merge with prompt on same-parent conflict, safe delete for parents with children); pin/unpin; automatic usage tracking (`open_count`, `last_opened_at`) and sort switching (最近活跃 / 最常用 / 最近添加); remove record without deleting local file; broken-file relocation with conflict protection; JSON backup export.
 - **Strict boundaries**:
   - Never index or search inside local file contents (S3).
+  - Never implicitly create ad-hoc tags during item add/edit (neither UI text entry nor MCP `add_item`/`update_item`); tags are governed via the tag tree and explicit creation.
   - Strict deduplication by normalized Windows file path (case-insensitive, slash-normalized) and normalized URL (protocol/host lowercased, full path and query preserved).
   - Concurrency-safe deduplication and transactional rollback with clear error messaging on failure.
   - Drag-and-drop into desktop app fills path/filename only in v1; automatic AI analysis on drop is deferred to a future version.

@@ -47,6 +47,6 @@
 - **已完成**：
   - 需求对齐、Functional Spec、Architecture Spec、`PRODUCT.md`、`DESIGN.md`、终版交互原型 v3 全部定稿。
   - **阶段 1**：pnpm Monorepo 初始化（`packages/core`、`packages/mcp-server`、`apps/desktop` 骨架）与 `@quick-find/core` 共享核心层（SQLite WAL/FK/迁移、路径/网址规范化、并发去重、N 层标签树强管控、搜索/排序/统计、文件重定位、JSON 备份恢复、7 天滚动快照）及 28 项 Vitest 单元测试全部通过并推送至 `main`。
+  - **阶段 2**：`@quick-find/mcp-server` 标准 `stdio` 本机 MCP Server（12 个工具、`camelCase` 统一契约、`instructions` + 结构化 `{ code, message, details, hint }` 错误、`esbuild` 单文件 `dist/index.cjs` 打包且仅将 `better-sqlite3` 置为 external 兼容 `NODE_PATH`）及 5 项真实 `stdio` 协议级集成测试全部通过并推送至 `main`。
 - **下一步**：
-  1. **阶段 2**：实现 `packages/mcp-server`（标准 `stdio`）+ MCP 协议级集成测试（待用户确认后启动）。
-  2. **阶段 3**：实现 `apps/desktop`（Electron + React + 4 主题 + zh-CN/en + 双形态打包）并用 `impeccable` 执行 `detect` / `polish` / `harden` 收尾审查。
+  1. **阶段 3**：实现 `apps/desktop`（Electron + React + 4 主题 + zh-CN/en + 单实例锁/托盘/快捷键/失链巡检/实时刷新 + Windows NSIS 安装版与绿色便携版双形态打包）并用 `impeccable` 执行 `detect` / `polish` / `harden` 收尾审查（待用户确认后启动）。

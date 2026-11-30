@@ -43,7 +43,7 @@ Unlike cloud bookmark managers or full-text desktop search engines, Quick Find (
 ## Brand Commitments
 
 - **Name**: `Quick Find · 速寻` (English: `Quick Find`, Chinese: `速寻`).
-- **Existing visual assets**: None yet.
+- **Existing visual assets**: `assets/quick-find-icon.png` (1024×1024 daylight-blue project/app icon: layered index folder + magnifying glass with warm amber spark).
 
 ## Evidence on Hand
 

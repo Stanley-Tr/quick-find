@@ -1,0 +1,72 @@
+name: Build Windows Desktop App
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      target:
+        description: 'Windows build target'
+        required: true
+        default: 'portable'
+        type: choice
+        options:
+          - portable
+          - all
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-windows:
+    name: Windows x64 (${{ github.event.inputs.target || 'portable' }})
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12.21.0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck all packages
+        run: pnpm typecheck
+
+      - name: Build all packages
+        run: pnpm build
+
+      - name: Run full test suite
+        run: pnpm test
+
+      - name: Package Windows Portable (.exe)
+        if: ${{ (github.event.inputs.target || 'portable') == 'portable' }}
+        run: pnpm --filter @quick-find/desktop pack:win:portable
+
+      - name: Package Windows Setup + Portable (.exe)
+        if: ${{ github.event.inputs.target == 'all' }}
+        run: pnpm --filter @quick-find/desktop pack:win
+
+      - name: List built release artifacts
+        shell: pwsh
+        run: Get-ChildItem apps/desktop/release/*.exe | Select-Object Name, Length
+
+      - name: Upload Windows .exe artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: QuickFind-Windows-${{ github.event.inputs.target || 'portable' }}
+          path: apps/desktop/release/*.exe
+          if-no-files-found: error
+          retention-days: 30

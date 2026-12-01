@@ -10,7 +10,7 @@
     "build": "node scripts/build.mjs && vite build",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
-    "pack:win:portable": "pnpm --filter @quick-find/core build && pnpm --filter @quick-find/mcp-server build && pnpm build && electron-builder --win portable --config electron-builder.yml",
+    "pack:win:portable": "pnpm --filter @quick-find/core build && pnpm --filter @quick-find/mcp-server build && pnpm build && electron-builder --win zip --config electron-builder.yml",
     "pack:win": "pnpm --filter @quick-find/core build && pnpm --filter @quick-find/mcp-server build && pnpm build && electron-builder --win --config electron-builder.yml",
     "clean": "rm -rf dist out release"
   },

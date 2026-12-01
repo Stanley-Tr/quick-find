@@ -4,16 +4,21 @@ on:
   push:
     branches:
       - main
+    tags:
+      - 'v*'
   workflow_dispatch:
     inputs:
       target:
         description: 'Windows build target'
         required: true
-        default: 'portable'
+        default: 'all'
         type: choice
         options:
-          - portable
           - all
+          - portable-zip
+
+permissions:
+  contents: write
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -21,7 +26,7 @@ concurrency:
 
 jobs:
   build-windows:
-    name: Windows x64 (${{ github.event.inputs.target || 'portable' }})
+    name: Windows x64 (${{ github.event.inputs.target || 'all' }})
     runs-on: windows-latest
 
     steps:
@@ -51,22 +56,41 @@ jobs:
       - name: Run full test suite
         run: pnpm test
 
-      - name: Package Windows Portable (.exe)
-        if: ${{ (github.event.inputs.target || 'portable') == 'portable' }}
-        run: pnpm --filter @quick-find/desktop pack:win:portable
-
-      - name: Package Windows Setup + Portable (.exe)
-        if: ${{ github.event.inputs.target == 'all' }}
+      - name: Package Windows NSIS Setup (.exe) + Portable (.zip)
+        if: ${{ (github.event.inputs.target || 'all') == 'all' }}
         run: pnpm --filter @quick-find/desktop pack:win
+
+      - name: Package Windows Portable (.zip) only
+        if: ${{ github.event.inputs.target == 'portable-zip' }}
+        run: pnpm --filter @quick-find/desktop pack:win:portable
 
       - name: List built release artifacts
         shell: pwsh
-        run: Get-ChildItem apps/desktop/release/*.exe | Select-Object Name, Length
+        run: Get-ChildItem apps/desktop/release/QuickFind-* | Select-Object Name, Length
 
-      - name: Upload Windows .exe artifact
+      - name: Upload NSIS Installer (.exe)
+        if: ${{ (github.event.inputs.target || 'all') == 'all' }}
         uses: actions/upload-artifact@v4
         with:
-          name: QuickFind-Windows-${{ github.event.inputs.target || 'portable' }}
-          path: apps/desktop/release/*.exe
+          name: QuickFind-Windows-Setup-exe
+          path: apps/desktop/release/QuickFind-Setup-*.exe
           if-no-files-found: error
           retention-days: 30
+
+      - name: Upload Portable Archive (.zip)
+        uses: actions/upload-artifact@v4
+        with:
+          name: QuickFind-Windows-Portable-zip
+          path: apps/desktop/release/QuickFind-Portable-*.zip
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish GitHub Release on v* tag
+        if: ${{ startsWith(github.ref, 'refs/tags/v') }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}"
+          $files = Get-ChildItem apps/desktop/release/QuickFind-Setup-*.exe, apps/desktop/release/QuickFind-Portable-*.zip | ForEach-Object { $_.FullName }
+          gh release create $tag $files --title "Quick Find $tag" --generate-notes

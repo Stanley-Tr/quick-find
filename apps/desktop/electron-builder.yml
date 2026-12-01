@@ -23,11 +23,12 @@ extraResources:
 
 win:
   icon: '../../assets/quick-find-icon.png'
+  artifactName: 'QuickFind-Portable-${version}-win-${arch}.${ext}'
   target:
     - target: nsis
       arch:
         - x64
-    - target: portable
+    - target: zip
       arch:
         - x64
 
@@ -39,6 +40,3 @@ nsis:
   createStartMenuShortcut: true
   shortcutName: Quick Find
   uninstallDisplayName: 'Quick Find · 速寻'
-
-portable:
-  artifactName: 'QuickFind-Portable-${version}.exe'

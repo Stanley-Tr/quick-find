@@ -1,0 +1,44 @@
+appId: com.stanleytr.quickfind
+productName: Quick Find
+copyright: Copyright © 2026 Quick Find
+
+directories:
+  output: release
+
+files:
+  - dist/**/*
+  - package.json
+
+asar: true
+asarUnpack:
+  - '**/node_modules/better-sqlite3/**'
+  - '**/node_modules/bindings/**'
+  - '**/node_modules/file-uri-to-path/**'
+
+extraResources:
+  - from: '../../packages/mcp-server/dist/index.cjs'
+    to: 'mcp-server/index.cjs'
+  - from: '../../assets/quick-find-icon.png'
+    to: 'assets/quick-find-icon.png'
+
+win:
+  icon: '../../assets/quick-find-icon.png'
+  target:
+    - target: nsis
+      arch:
+        - x64
+    - target: portable
+      arch:
+        - x64
+
+nsis:
+  artifactName: 'QuickFind-Setup-${version}.exe'
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: Quick Find
+  uninstallDisplayName: 'Quick Find · 速寻'
+
+portable:
+  artifactName: 'QuickFind-Portable-${version}.exe'

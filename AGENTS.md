@@ -37,7 +37,7 @@
 - **层级标签强管控**：支持任意 N 层标签树 + 系统内置「待整理（未打标签）」视图；手动编辑与 MCP `add_item` / `update_item` **严禁隐式创建野标签**。
 - **工程实现底线**：
   - 配置（`settings.json`）与业务库（`data.db`）彻底分离，启动自动留存 7 天滚动快照。
-  - Windows 打包同时输出 **NSIS 安装版（`Setup.exe`）** 与 **绿色便携版（`Portable.exe`）**，本机 MCP Server 通过 `ELECTRON_RUN_AS_NODE=1` 复用内置运行时，零外部 Node 依赖、零 `better-sqlite3` ABI 冲突。
+  - Windows 打包同时输出 **NSIS 安装版（`Setup.exe`）** 与 **绿色便携压缩包（`Portable-win-x64.zip`）**，本机 MCP Server 通过 `ELECTRON_RUN_AS_NODE=1` 复用内置运行时，零外部 Node 依赖、零 `better-sqlite3` ABI 冲突。
   - 交付任何前端 HTML 预览/原型前，必须检查路径反斜杠转义并用 `node` 校验脚本语法通过后再给用户打开。
 
 ---
@@ -48,6 +48,6 @@
   - 需求对齐、Functional Spec、Architecture Spec、`PRODUCT.md`、`DESIGN.md`、终版交互原型 v3 全部定稿。
   - **阶段 1**：pnpm Monorepo 初始化（`packages/core`、`packages/mcp-server`、`apps/desktop` 骨架）与 `@quick-find/core` 共享核心层（SQLite WAL/FK/迁移、路径/网址规范化、并发去重、N 层标签树强管控、搜索/排序/统计、文件重定位、JSON 备份恢复、7 天滚动快照）及 28 项 Vitest 单元测试全部通过并推送至 `main`。
   - **阶段 2**：`@quick-find/mcp-server` 标准 `stdio` 本机 MCP Server（12 个工具、`camelCase` 统一契约、`instructions` + 结构化 `{ code, message, details, hint }` 错误、`esbuild` 单文件 `dist/index.cjs` 打包且仅将 `better-sqlite3` 置为 external 兼容 `NODE_PATH`）及 5 项真实 `stdio` 协议级集成测试全部通过并推送至 `main`。
-  - **阶段 3**：`apps/desktop`（Electron + React 19 + Tailwind v4 + 4 套语义主题 + 中英双语 + 宽/窄屏自适应 + `#` 标签联想 + 拖放去重 + 5 秒撤销 + 单实例锁/托盘/可配全局快捷键/失链巡检/WAL 实时刷新 + Windows NSIS 安装版与绿色便携版 `electron-builder.yml` 双形态打包 + 6 项桌面模块测试 + `impeccable` polish/harden 收尾打磨）全部通过并推送至 `main`。
+  - **阶段 3**：`apps/desktop`（Electron + React 19 + Tailwind v4 + 4 套语义主题 + 中英双语 + 宽/窄屏自适应 + `#` 标签联想 + 拖放去重 + 5 秒撤销 + 单实例锁/托盘/可配全局快捷键/失链巡检/WAL 实时刷新 + Windows NSIS 安装版与绿色便携压缩包 `electron-builder.yml` 双形态打包 + 6 项桌面模块测试 + `impeccable` polish/harden 收尾打磨）全部通过并推送至 `main`。
 - **下一步**：
-  1. 在 Windows 实机（或 Windows CI Runner）执行 `pnpm --filter @quick-find/desktop pack:win` 输出 `QuickFind-Setup-0.1.0.exe` 与 `QuickFind-Portable-0.1.0.exe` 并做端到端实机验收（A1–B3）。
+  1. 在 Windows 实机验收 GitHub Actions 产出的 `QuickFind-Setup-0.1.0.exe` 与 `QuickFind-Portable-0.1.0-win-x64.zip`（A1–B3）。

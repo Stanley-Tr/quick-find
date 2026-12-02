@@ -77,10 +77,11 @@ All UI components consume semantic CSS custom properties bound to `<html data-th
 - **Collapsed Untagged Indicator**: Whenever the left rail is hidden (either narrow mode or manually collapsed in wide mode) and `untaggedCount > 0`, show a subtle 8px amber dot on the corner of the sidebar toggle icon.
 
 - **Governed Control Patterns (Desktop-Native)**:
+  - **Whole-Window Drop Only**: Batch multi-file import into `待整理` is handled purely by whole-window drag-and-drop (no permanent sidebar dropzone box); the top-right `+ Add` button stays dedicated to single-item entry.
   - **Tag Tree Actions**: Hovering or keyboard-focusing a tag row reveals a single `···` button; right-clicking any tag row opens the same context menu (`New Child Tag`, `Rename`, `Move Parent`, divider, `Delete Tag`). Never cram 4 inline icons onto a narrow tree row.
   - **Card Action Bar**: Always keep at most 3 high-frequency actions visible (`Open`, `Show in Folder` for files, `Copy Path/URL`) plus a single `···` overflow menu (`Pin/Unpin`, `Edit`, `Relocate` for healthy files, divider, `Remove`). When a file is broken (`isBroken === true`), keep `Relocate` surfaced prominently as a warning action. Hide `openCount` badge when `openCount === 0`.
   - **Unified Themed `SelectMenu`**: All 5 dropdowns (wide Sort, narrow Sort, Settings Language, Add/Edit inline new-tag parent, Tag Manage parent) use one shared themed custom dropdown (`--bg-card`, `--border-strong`, `--shadow-popover`, full keyboard Arrow/Enter/Esc support) instead of native `<select>`.
-  - **Key-Capture `ShortcutRecorder`**: Global hotkey configuration uses a click-to-record control that captures real modifier + key combinations and validates immediately; pressing `Escape` cancels recording without closing the Settings modal.
+  - **Key-Capture `ShortcutRecorder`**: Global hotkey configuration uses a click-to-record control requiring at least one modifier (`Ctrl`/`Alt`/`Shift`) + a non-modifier key; valid combos auto-validate and save immediately on key press (no separate "Apply" button), `Escape` cancels recording without closing the Settings modal, and a compact reset icon restores default `Alt+Shift+F`.
   - **Resilient Modals & Undo**: All modals trap keyboard focus; `AddEditItemModal` prevents accidental backdrop-click dismissal when unsaved edits exist; the 5-second Undo toast supports `Ctrl + Z` and pauses countdown on hover/focus; `showInFolder` surfaces a warning toast on failure.
   - **Settings Entry & Layout (Mainstream Desktop Pattern — VS Code / Obsidian / Linear / Windows 11)**:
     - **Icon-only Gear Button** (no text label, no heavy border, subtle hover surface + tooltip `设置 Ctrl+,`): anchored at the **bottom-left of the sidebar** when expanded, and surfaced as a quiet icon-only button beside `+ Add` in the top bar only when the sidebar is collapsed or in narrow mode.
@@ -99,7 +100,7 @@ All UI components consume semantic CSS custom properties bound to `<html data-th
 ## 6. Key Keyboard Shortcuts
 
 - `Ctrl + K` / `/`: Focus search input (with visible `focus-within` accent ring)
-- `↓` / `↑` (when `#` autocomplete is closed): Move active highlight across search results
+- `↓` / `↑` (when `#` autocomplete is closed): Move active highlight across search results (auto-highlights the 1st result while a non-empty search query is active; stays quiet during empty-query browsing until `↓` is pressed)
 - `Enter` / `Ctrl + Enter` (on active result): Open item / Show file in folder
 - `#` (inside search input): Open existing tag tree autocomplete popover
 - `Ctrl + Z` (while Undo toast is active): Undo item removal

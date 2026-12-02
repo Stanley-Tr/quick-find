@@ -52,6 +52,21 @@ export function SelectMenu<T extends string = string>({
   );
   const selectedOption = options[selectedIndex];
 
+  // Keep latest values in refs so the open-state window listener never tears down or resets highlightIdx (P0 #1)
+  const highlightIdxRef = useRef(highlightIdx);
+  highlightIdxRef.current = highlightIdx;
+  const optionsRef = useRef(options);
+  optionsRef.current = options;
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
+
+  // Reset highlight to selected option ONLY when transitioning into open
+  useEffect(() => {
+    if (open) {
+      setHighlightIdx(selectedIndex);
+    }
+  }, [open, selectedIndex]);
+
   useLayoutEffect(() => {
     if (!open || !triggerRef.current) {
       return;
@@ -65,7 +80,7 @@ export function SelectMenu<T extends string = string>({
       const viewportH = window.innerHeight;
       const spaceBelow = viewportH - rect.bottom - 12;
       const spaceAbove = rect.top - 12;
-      const estimatedHeight = Math.min(240, options.length * 32 + 12);
+      const estimatedHeight = Math.min(240, optionsRef.current.length * 32 + 12);
       const openUpward = spaceBelow < estimatedHeight && spaceAbove > spaceBelow;
       const maxHeight = Math.max(120, Math.min(240, openUpward ? spaceAbove : spaceBelow));
       const minWidth = Math.max(rect.width, 140);
@@ -85,13 +100,12 @@ export function SelectMenu<T extends string = string>({
       window.removeEventListener('resize', updatePosition);
       window.removeEventListener('scroll', updatePosition, true);
     };
-  }, [open, options.length, align]);
+  }, [open, align]);
 
   useEffect(() => {
     if (!open) {
       return;
     }
-    setHighlightIdx(selectedIndex);
 
     const handleMouseDown = (e: MouseEvent): void => {
       const target = e.target as Node;
@@ -105,6 +119,9 @@ export function SelectMenu<T extends string = string>({
     };
 
     const handleKeyDown = (e: KeyboardEvent): void => {
+      const currentOptions = optionsRef.current;
+      const len = Math.max(1, currentOptions.length);
+
       if (e.key === 'Escape') {
         e.preventDefault();
         e.stopPropagation();
@@ -112,17 +129,18 @@ export function SelectMenu<T extends string = string>({
         triggerRef.current?.focus();
       } else if (e.key === 'ArrowDown') {
         e.preventDefault();
-        setHighlightIdx((idx) => (idx + 1) % Math.max(1, options.length));
+        e.stopPropagation();
+        setHighlightIdx((idx) => (idx + 1) % len);
       } else if (e.key === 'ArrowUp') {
         e.preventDefault();
-        setHighlightIdx(
-          (idx) => (idx - 1 + Math.max(1, options.length)) % Math.max(1, options.length),
-        );
+        e.stopPropagation();
+        setHighlightIdx((idx) => (idx - 1 + len) % len);
       } else if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
-        const chosen = options[highlightIdx];
+        e.stopPropagation();
+        const chosen = currentOptions[highlightIdxRef.current];
         if (chosen) {
-          onChange(chosen.value);
+          onChangeRef.current(chosen.value);
         }
         setOpen(false);
         triggerRef.current?.focus();
@@ -137,7 +155,7 @@ export function SelectMenu<T extends string = string>({
       window.removeEventListener('mousedown', handleMouseDown);
       window.removeEventListener('keydown', handleKeyDown, true);
     };
-  }, [open, options, selectedIndex, highlightIdx, onChange]);
+  }, [open]);
 
   return (
     <>
@@ -156,8 +174,15 @@ export function SelectMenu<T extends string = string>({
           }
         }}
         onKeyDown={(e) => {
-          if (!open && (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Enter' || e.key === ' ')) {
+          if (
+            !open &&
+            (e.key === 'ArrowDown' ||
+              e.key === 'ArrowUp' ||
+              e.key === 'Enter' ||
+              e.key === ' ')
+          ) {
             e.preventDefault();
+            e.stopPropagation();
             setOpen(true);
           }
         }}
@@ -214,6 +239,7 @@ export function SelectMenu<T extends string = string>({
                   type="button"
                   role="option"
                   aria-selected={isSelected}
+                  data-highlighted={isHighlighted ? 'true' : undefined}
                   onMouseEnter={() => setHighlightIdx(idx)}
                   onMouseDown={(e) => {
                     e.preventDefault();

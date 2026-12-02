@@ -168,11 +168,18 @@ const DesktopAppContent: React.FC<{
     return () => window.removeEventListener('resize', onResize);
   }, []);
 
+  const refreshAllRef = useRef(refreshAll);
+  refreshAllRef.current = refreshAll;
+  const showNoticeRef = useRef(showNotice);
+  showNoticeRef.current = showNotice;
+  const tRef = useRef(t);
+  tRef.current = t;
+
   // Push events from Electron main process
   useEffect(() => {
     const offExternal = bridge.onExternalDbChanged(() => {
-      void refreshAll();
-      showNotice(t('externalSyncToast'));
+      void refreshAllRef.current();
+      showNoticeRef.current(tRef.current('externalSyncToast'));
     });
     const offFocus = bridge.onFocusSearch(() => {
       searchInputRef.current?.focus();
@@ -186,7 +193,7 @@ const DesktopAppContent: React.FC<{
       offFocus();
       offBroken();
     };
-  }, [bridge, refreshAll, showNotice, t]);
+  }, [bridge]);
 
   const hasOpenModal = Boolean(addEditModal || tagModal || settingsOpen);
 
@@ -483,6 +490,7 @@ const DesktopAppContent: React.FC<{
   const { activeIndex: activeResultIndex } = useResultKeyboardNav({
     itemCount: visibleItems.length,
     hasSearchQuery: effectiveQuery.length > 0,
+    resetKey: `${effectiveQuery}|${activeView}|${selectedTagIds.join(',')}|${sortBy}`,
     disabled: hasOpenModal || (hashState.active && hashMatches.length > 0),
     onOpenIndex: useCallback(
       (idx: number) => {

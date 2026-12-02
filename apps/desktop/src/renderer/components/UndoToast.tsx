@@ -1,12 +1,9 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import { RotateCcw, X } from 'lucide-react';
 import { useI18n } from '../i18n/index.js';
+import type { UndoEntry } from '../lib/useUndoableRemove.js';
 
-export interface UndoEntry {
-  itemId: string;
-  label: string;
-  remainingMs: number;
-}
+export type { UndoEntry };
 
 export interface ToastNotice {
   id: number;
@@ -30,6 +27,12 @@ export const UndoToast: React.FC<UndoToastProps> = ({
   onDismissNotice,
 }) => {
   const { t } = useI18n();
+  const hoveredRef = useRef(false);
+  const focusedRef = useRef(false);
+
+  const syncPause = (): void => {
+    onPauseUndo?.(hoveredRef.current || focusedRef.current);
+  };
 
   if (!undoEntry && !notice) {
     return null;
@@ -44,10 +47,24 @@ export const UndoToast: React.FC<UndoToastProps> = ({
       {undoEntry && (
         <div
           role="status"
-          onMouseEnter={() => onPauseUndo?.(true)}
-          onMouseLeave={() => onPauseUndo?.(false)}
-          onFocus={() => onPauseUndo?.(true)}
-          onBlur={() => onPauseUndo?.(false)}
+          onMouseEnter={() => {
+            hoveredRef.current = true;
+            syncPause();
+          }}
+          onMouseLeave={() => {
+            hoveredRef.current = false;
+            syncPause();
+          }}
+          onFocus={() => {
+            focusedRef.current = true;
+            syncPause();
+          }}
+          onBlur={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+              focusedRef.current = false;
+              syncPause();
+            }
+          }}
           className="pointer-events-auto flex items-center gap-3 rounded-lg px-4 py-2.5 text-[12px] font-medium"
           style={{
             backgroundColor: 'var(--text-primary)',

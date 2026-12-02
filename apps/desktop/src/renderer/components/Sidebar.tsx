@@ -20,8 +20,8 @@ import appIconUrl from '../../../../../assets/quick-find-icon.png';
 import { useI18n } from '../i18n/index.js';
 import {
   ContextMenu,
+  type ContextMenuAnchor,
   type ContextMenuEntry,
-  type ContextMenuPosition,
 } from './ContextMenu.js';
 
 export type BuiltInView = 'all' | 'untagged' | 'pinned' | 'files' | 'urls';
@@ -50,7 +50,7 @@ interface SidebarProps {
 
 interface TagMenuState {
   node: TagNode;
-  position: ContextMenuPosition;
+  anchor: ContextMenuAnchor;
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
@@ -102,12 +102,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
     { id: 'urls', label: t('viewUrls'), count: viewCounts.urls, icon: <Globe size={15} /> },
   ];
 
-  const openTagMenuAtElement = (node: TagNode, el: HTMLElement): void => {
-    const rect = el.getBoundingClientRect();
-    setTagMenu({
-      node,
-      position: { x: rect.right - 160, y: rect.bottom + 4 },
-    });
+  const toggleTagMenuAtElement = (node: TagNode, element: HTMLElement): void => {
+    setTagMenu((prev) =>
+      prev?.node.id === node.id
+        ? null
+        : {
+            node,
+            anchor: { kind: 'element', element, align: 'right' },
+          },
+    );
   };
 
   const tagMenuEntries: ContextMenuEntry[] = tagMenu
@@ -159,7 +162,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               e.preventDefault();
               setTagMenu({
                 node,
-                position: { x: e.clientX, y: e.clientY },
+                anchor: { kind: 'point', x: e.clientX, y: e.clientY },
               });
             }}
             className={`group flex items-center gap-1 rounded-md px-1.5 py-1 text-[12px] transition-colors ${
@@ -201,7 +204,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               title={t('moreActions')}
               onClick={(e) => {
                 e.stopPropagation();
-                openTagMenuAtElement(node, e.currentTarget);
+                toggleTagMenuAtElement(node, e.currentTarget);
               }}
               className={`qf-tree-action h-5 w-5 shrink-0 items-center justify-center rounded cursor-pointer ${
                 isMenuOpenForNode
@@ -370,7 +373,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
       <ContextMenu
         open={tagMenu !== null}
-        position={tagMenu?.position ?? null}
+        anchor={tagMenu?.anchor ?? null}
         items={tagMenuEntries}
         ariaLabel={t('tagActionsMenu')}
         onClose={() => setTagMenu(null)}

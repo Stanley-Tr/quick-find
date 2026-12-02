@@ -15,14 +15,13 @@ export type ContextMenuEntry =
       id: string;
     };
 
-export interface ContextMenuPosition {
-  x: number;
-  y: number;
-}
+export type ContextMenuAnchor =
+  | { kind: 'point'; x: number; y: number }
+  | { kind: 'element'; element: HTMLElement; align?: 'left' | 'right' };
 
 interface ContextMenuProps {
   open: boolean;
-  position: ContextMenuPosition | null;
+  anchor: ContextMenuAnchor | null;
   items: readonly ContextMenuEntry[];
   ariaLabel: string;
   onClose: () => void;
@@ -30,21 +29,38 @@ interface ContextMenuProps {
 
 export const ContextMenu: React.FC<ContextMenuProps> = ({
   open,
-  position,
+  anchor,
   items,
   ariaLabel,
   onClose,
 }) => {
   const menuRef = useRef<HTMLDivElement>(null);
-  const [coords, setCoords] = useState<ContextMenuPosition | null>(null);
+  const [coords, setCoords] = useState<{ x: number; y: number } | null>(null);
   const [activeIdx, setActiveIdx] = useState(0);
 
   const actionableItems = items.filter(
     (entry): entry is Extract<ContextMenuEntry, { kind: 'item' }> => entry.kind === 'item',
   );
 
+  // Keep latest values in refs so window listener binds once per open transition (P0 #2)
+  const activeIdxRef = useRef(activeIdx);
+  activeIdxRef.current = activeIdx;
+  const actionableRef = useRef(actionableItems);
+  actionableRef.current = actionableItems;
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  const anchorRef = useRef(anchor);
+  anchorRef.current = anchor;
+
+  // Reset active highlight ONLY when opening
+  useEffect(() => {
+    if (open) {
+      setActiveIdx(0);
+    }
+  }, [open]);
+
   useLayoutEffect(() => {
-    if (!open || !position) {
+    if (!open || !anchor) {
       setCoords(null);
       return;
     }
@@ -52,51 +68,74 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
     const menuEl = menuRef.current;
     const width = menuEl?.offsetWidth ?? 176;
     const height = menuEl?.offsetHeight ?? items.length * 32 + 12;
-    const clampedX = Math.max(8, Math.min(position.x, window.innerWidth - width - 8));
-    const clampedY = Math.max(8, Math.min(position.y, window.innerHeight - height - 8));
+
+    let rawX: number;
+    let rawY: number;
+    if (anchor.kind === 'point') {
+      rawX = anchor.x;
+      rawY = anchor.y;
+    } else {
+      const rect = anchor.element.getBoundingClientRect();
+      rawX = anchor.align === 'left' ? rect.left : rect.right - width;
+      rawY = rect.bottom + 4;
+      if (rawY + height > window.innerHeight - 8 && rect.top - height - 4 >= 8) {
+        rawY = rect.top - height - 4;
+      }
+    }
+
+    const clampedX = Math.max(8, Math.min(rawX, window.innerWidth - width - 8));
+    const clampedY = Math.max(8, Math.min(rawY, window.innerHeight - height - 8));
     setCoords({ x: clampedX, y: clampedY });
-  }, [open, position, items.length]);
+  }, [open, anchor, items.length]);
 
   useEffect(() => {
     if (!open) {
       return;
     }
-    setActiveIdx(0);
 
     const handleMouseDown = (e: MouseEvent): void => {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
-        onClose();
+      const target = e.target as Node;
+      if (menuRef.current?.contains(target)) {
+        return;
       }
+      // Allow clicking the trigger element itself to toggle closed cleanly without pre-closing & re-opening (P1 #5)
+      const currentAnchor = anchorRef.current;
+      if (currentAnchor?.kind === 'element' && currentAnchor.element.contains(target)) {
+        return;
+      }
+      onCloseRef.current();
     };
 
     const handleScroll = (): void => {
-      onClose();
+      onCloseRef.current();
     };
 
     const handleKeyDown = (e: KeyboardEvent): void => {
+      const list = actionableRef.current;
+      const len = Math.max(1, list.length);
+
       if (e.key === 'Escape') {
         e.preventDefault();
         e.stopPropagation();
-        onClose();
+        onCloseRef.current();
       } else if (e.key === 'ArrowDown') {
         e.preventDefault();
-        setActiveIdx((idx) => (idx + 1) % Math.max(1, actionableItems.length));
+        e.stopPropagation();
+        setActiveIdx((idx) => (idx + 1) % len);
       } else if (e.key === 'ArrowUp') {
         e.preventDefault();
-        setActiveIdx(
-          (idx) =>
-            (idx - 1 + Math.max(1, actionableItems.length)) %
-            Math.max(1, actionableItems.length),
-        );
+        e.stopPropagation();
+        setActiveIdx((idx) => (idx - 1 + len) % len);
       } else if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
-        const chosen = actionableItems[activeIdx];
+        e.stopPropagation();
+        const chosen = list[activeIdxRef.current];
         if (chosen) {
-          onClose();
+          onCloseRef.current();
           chosen.onSelect();
         }
       } else if (e.key === 'Tab') {
-        onClose();
+        onCloseRef.current();
       }
     };
 
@@ -108,9 +147,9 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
       window.removeEventListener('scroll', handleScroll, true);
       window.removeEventListener('keydown', handleKeyDown, true);
     };
-  }, [open, actionableItems, activeIdx, onClose]);
+  }, [open]);
 
-  if (!open || !position) {
+  if (!open || !anchor) {
     return null;
   }
 
@@ -123,8 +162,8 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
       aria-label={ariaLabel}
       className="fixed z-[110] min-w-[164px] rounded-lg p-1"
       style={{
-        left: coords?.x ?? position.x,
-        top: coords?.y ?? position.y,
+        left: coords?.x ?? 0,
+        top: coords?.y ?? 0,
         visibility: coords ? 'visible' : 'hidden',
         backgroundColor: 'var(--bg-card)',
         border: '1px solid var(--border-strong)',
@@ -152,6 +191,7 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
             key={entry.id}
             type="button"
             role="menuitem"
+            data-highlighted={isHighlighted ? 'true' : undefined}
             onMouseEnter={() => setActiveIdx(currentIdx)}
             onClick={(e) => {
               e.stopPropagation();

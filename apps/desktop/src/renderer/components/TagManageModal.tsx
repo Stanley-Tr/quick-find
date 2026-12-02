@@ -1,9 +1,9 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import type { DeleteTagChildStrategy, TagNode } from '@quick-find/core';
-import { AlertTriangle, X } from 'lucide-react';
+import { AlertTriangle } from 'lucide-react';
 import { useI18n } from '../i18n/index.js';
 import { getBridge } from '../lib/bridge.js';
-import { useFocusTrap } from '../lib/useFocusTrap.js';
+import { ModalDialog } from './ModalDialog.js';
 import { SelectMenu } from './SelectMenu.js';
 
 export type TagModalAction =
@@ -27,7 +27,6 @@ export const TagManageModal: React.FC<TagManageModalProps> = ({
 }) => {
   const { t } = useI18n();
   const bridge = getBridge();
-  const dialogRef = useRef<HTMLDivElement>(null);
 
   const [name, setName] = useState(action.kind === 'rename' ? action.tag.name : '');
   const [parentId, setParentId] = useState<string>(
@@ -42,18 +41,6 @@ export const TagManageModal: React.FC<TagManageModalProps> = ({
   const [promoteConflict, setPromoteConflict] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-
-  useFocusTrap(dialogRef, true);
-
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape') {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [onClose]);
 
   // Compute direct child count for safe delete modal (E5)
   const childCount = useMemo(() => {
@@ -173,43 +160,7 @@ export const TagManageModal: React.FC<TagManageModalProps> = ({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget) {
-          onClose();
-        }
-      }}
-    >
-      <div
-        ref={dialogRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="tag-manage-modal-title"
-        className="w-full max-w-[440px] overflow-hidden rounded-xl"
-        style={{
-          backgroundColor: 'var(--bg-card)',
-          border: '1px solid var(--border)',
-          boxShadow: 'var(--shadow-modal)',
-        }}
-      >
-        <div
-          className="flex items-center justify-between px-5 py-3.5"
-          style={{ borderBottom: '1px solid var(--border)' }}
-        >
-          <h2 id="tag-manage-modal-title" className="m-0 text-[15px] font-semibold">
-            {titleMap[action.kind]}
-          </h2>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label={t('close')}
-            className="qf-icon-btn flex h-7 w-7 items-center justify-center rounded-md transition-colors cursor-pointer"
-            style={{ color: 'var(--text-muted)' }}
-          >
-            <X size={16} />
-          </button>
-        </div>
+    <ModalDialog title={titleMap[action.kind]} onClose={onClose} size="sm">
 
         <form
           onSubmit={(e) => {
@@ -429,7 +380,6 @@ export const TagManageModal: React.FC<TagManageModalProps> = ({
             </button>
           </div>
         </form>
-      </div>
-    </div>
-  );
-};
+      </ModalDialog>
+    );
+  };

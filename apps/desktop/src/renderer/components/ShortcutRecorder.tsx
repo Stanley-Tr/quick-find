@@ -11,7 +11,6 @@ interface ShortcutRecorderProps {
   disabled?: boolean;
   error?: string | null;
   onCommit: (accelerator: string) => Promise<void>;
-  onRecordingChange?: (recording: boolean) => void;
 }
 
 export const ShortcutRecorder: React.FC<ShortcutRecorderProps> = ({
@@ -19,21 +18,17 @@ export const ShortcutRecorder: React.FC<ShortcutRecorderProps> = ({
   disabled = false,
   error,
   onCommit,
-  onRecordingChange,
 }) => {
   const { t } = useI18n();
   const [recording, setRecording] = useState(false);
   const [hintError, setHintError] = useState<string | null>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
-
-  const setRecordingState = (next: boolean): void => {
-    setRecording(next);
-    onRecordingChange?.(next);
-  };
+  const onCommitRef = useRef(onCommit);
+  onCommitRef.current = onCommit;
 
   useEffect(() => {
     if (disabled && recording) {
-      setRecordingState(false);
+      setRecording(false);
     }
   }, [disabled, recording]);
 
@@ -57,7 +52,7 @@ export const ShortcutRecorder: React.FC<ShortcutRecorderProps> = ({
 
       if (result.status === 'cancel') {
         setHintError(null);
-        setRecordingState(false);
+        setRecording(false);
         return;
       }
 
@@ -76,25 +71,25 @@ export const ShortcutRecorder: React.FC<ShortcutRecorderProps> = ({
       }
 
       setHintError(null);
-      setRecordingState(false);
-      void onCommit(result.accelerator);
+      setRecording(false);
+      void onCommitRef.current(result.accelerator);
     };
 
     const handleMouseDown = (e: MouseEvent): void => {
       if (buttonRef.current && !buttonRef.current.contains(e.target as Node)) {
         setHintError(null);
-        setRecordingState(false);
+        setRecording(false);
       }
     };
 
-    // Capture phase so Escape cancels recording before SettingsModal's window keydown listener
+    // Capture phase with preventDefault() ensures ModalDialog's Escape listener sees defaultPrevented=true
     window.addEventListener('keydown', handleKeyDown, true);
     window.addEventListener('mousedown', handleMouseDown);
     return () => {
       window.removeEventListener('keydown', handleKeyDown, true);
       window.removeEventListener('mousedown', handleMouseDown);
     };
-  }, [recording, onCommit, t]);
+  }, [recording, t]);
 
   const activeError = hintError ?? error ?? null;
   const isDefault = value === DEFAULT_GLOBAL_SHORTCUT;
@@ -110,14 +105,16 @@ export const ShortcutRecorder: React.FC<ShortcutRecorderProps> = ({
           aria-label={t('globalShortcutKeyLabel')}
           onClick={() => {
             setHintError(null);
-            setRecordingState(!recording);
+            setRecording((prev) => !prev);
           }}
           className="font-mono-path inline-flex h-8 min-w-[148px] items-center justify-center gap-1.5 rounded-md px-3 text-[12px] font-medium transition-colors cursor-pointer disabled:opacity-50"
           style={{
             backgroundColor: recording ? 'var(--nav-active-bg)' : 'var(--bg-input)',
             border: `1px solid ${recording ? 'var(--accent)' : 'var(--border-strong)'}`,
             color: recording ? 'var(--nav-active-fg)' : 'var(--text-primary)',
-            boxShadow: recording ? '0 0 0 2px color-mix(in srgb, var(--accent) 22%, transparent)' : 'none',
+            boxShadow: recording
+              ? '0 0 0 2px color-mix(in srgb, var(--accent) 22%, transparent)'
+              : 'none',
           }}
         >
           <Keyboard size={13} className="shrink-0 opacity-75" />
@@ -132,8 +129,8 @@ export const ShortcutRecorder: React.FC<ShortcutRecorderProps> = ({
             aria-label={t('shortcutResetDefault', { shortcut: DEFAULT_GLOBAL_SHORTCUT })}
             onClick={() => {
               setHintError(null);
-              setRecordingState(false);
-              void onCommit(DEFAULT_GLOBAL_SHORTCUT);
+              setRecording(false);
+              void onCommitRef.current(DEFAULT_GLOBAL_SHORTCUT);
             }}
             className="qf-icon-btn flex h-8 w-8 items-center justify-center rounded-md transition-colors cursor-pointer disabled:opacity-50"
             style={{

@@ -10,7 +10,6 @@ import {
   Server,
   Sliders,
   Upload,
-  X,
 } from 'lucide-react';
 import type {
   AppSettings,
@@ -20,7 +19,7 @@ import type {
 } from '../../shared/types.js';
 import { useI18n } from '../i18n/index.js';
 import { getBridge } from '../lib/bridge.js';
-import { useFocusTrap } from '../lib/useFocusTrap.js';
+import { ModalDialog } from './ModalDialog.js';
 import { SelectMenu } from './SelectMenu.js';
 import { ShortcutRecorder } from './ShortcutRecorder.js';
 
@@ -101,18 +100,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 }) => {
   const { t } = useI18n();
   const bridge = getBridge();
-  const dialogRef = useRef<HTMLDivElement>(null);
   const copiedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [tab, setTab] = useState<SettingsTab>('appearance');
-  const [recordingShortcut, setRecordingShortcut] = useState(false);
   const [shortcutError, setShortcutError] = useState<string | null>(null);
   const [mcpInfo, setMcpInfo] = useState<McpConfigInfo | null>(null);
   const [copiedMcp, setCopiedMcp] = useState(false);
   const [checkingBroken, setCheckingBroken] = useState(false);
   const [confirmOverwrite, setConfirmOverwrite] = useState(false);
-
-  useFocusTrap(dialogRef, true);
 
   useEffect(() => {
     return () => {
@@ -121,16 +116,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       }
     };
   }, []);
-
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape' && !recordingShortcut) {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [onClose, recordingShortcut]);
 
   useEffect(() => {
     if (tab === 'mcp') {
@@ -207,47 +192,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   ];
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget) {
-          onClose();
-        }
-      }}
-    >
-      <div
-        ref={dialogRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="settings-modal-title"
-        className="flex h-[540px] max-h-[90vh] w-full max-w-[740px] flex-col overflow-hidden rounded-xl"
-        style={{
-          backgroundColor: 'var(--bg-card)',
-          border: '1px solid var(--border)',
-          boxShadow: 'var(--shadow-modal)',
-        }}
-      >
-        {/* Top bar */}
-        <div
-          className="flex items-center justify-between px-5 py-3.5"
-          style={{ borderBottom: '1px solid var(--border)' }}
-        >
-          <h2 id="settings-modal-title" className="m-0 text-[15px] font-semibold">
-            {t('settingsTitle')}
-          </h2>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label={t('close')}
-            className="qf-icon-btn flex h-7 w-7 items-center justify-center rounded-md transition-colors cursor-pointer"
-            style={{ color: 'var(--text-muted)' }}
-          >
-            <X size={16} />
-          </button>
-        </div>
-
-        {/* Left category nav + right Setting Rows pane (DESIGN.md §4) */}
-        <div className="flex min-h-0 flex-1 flex-col sm:flex-row">
+    <ModalDialog title={t('settingsTitle')} onClose={onClose} size="lg">
+      {/* Left category nav + right Setting Rows pane (DESIGN.md §4) */}
+      <div className="flex min-h-0 flex-1 flex-col sm:flex-row">
           <nav
             className="flex shrink-0 gap-1 overflow-x-auto p-2.5 sm:w-[196px] sm:flex-col sm:overflow-visible"
             style={{
@@ -432,7 +379,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     disabled={!settings.globalShortcutEnabled}
                     error={shortcutError}
                     onCommit={handleCommitShortcut}
-                    onRecordingChange={setRecordingShortcut}
                   />
                 </SettingRow>
 
@@ -689,10 +635,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             )}
           </div>
         </div>
-      </div>
-    </div>
-  );
-};
+      </ModalDialog>
+    );
+  };
 
 interface SettingRowProps {
   title: string;

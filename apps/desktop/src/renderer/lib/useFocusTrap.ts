@@ -34,8 +34,17 @@ export function useFocusTrap(
     const container = containerRef.current;
     if (container && !container.contains(document.activeElement)) {
       const focusables = getFocusableElements(container);
-      const initialTarget = focusables[0] ?? container;
-      initialTarget.focus({ preventScroll: true });
+      // Prefer first form field over header close button when available
+      const preferred =
+        focusables.find(
+          (el) =>
+            el.tagName === 'INPUT' ||
+            el.tagName === 'TEXTAREA' ||
+            el.getAttribute('role') === 'combobox',
+        ) ??
+        focusables[0] ??
+        container;
+      preferred.focus({ preventScroll: true });
     }
 
     const handleKeyDown = (e: KeyboardEvent): void => {
@@ -47,15 +56,14 @@ export function useFocusTrap(
         return;
       }
       const focusables = getFocusableElements(root);
-      if (focusables.length === 0) {
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (!first || !last) {
         e.preventDefault();
         return;
       }
 
-      const first = focusables[0]!;
-      const last = focusables[focusables.length - 1]!;
       const activeEl = document.activeElement;
-
       if (e.shiftKey) {
         if (activeEl === first || !root.contains(activeEl)) {
           e.preventDefault();

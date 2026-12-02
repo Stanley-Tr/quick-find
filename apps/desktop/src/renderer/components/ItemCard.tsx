@@ -17,8 +17,8 @@ import {
 import { useI18n } from '../i18n/index.js';
 import {
   ContextMenu,
+  type ContextMenuAnchor,
   type ContextMenuEntry,
-  type ContextMenuPosition,
 } from './ContextMenu.js';
 import { HighlightedText } from './HighlightedText.js';
 
@@ -55,7 +55,7 @@ export const ItemCard: React.FC<ItemCardProps> = ({
 }) => {
   const { t } = useI18n();
   const [copied, setCopied] = useState(false);
-  const [menuPos, setMenuPos] = useState<ContextMenuPosition | null>(null);
+  const [menuAnchor, setMenuAnchor] = useState<ContextMenuAnchor | null>(null);
   const articleRef = useRef<HTMLElement>(null);
   const copiedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -212,7 +212,12 @@ export const ItemCard: React.FC<ItemCardProps> = ({
 
       {/* Signature move #2: Monospace Path / URL Capsule — click to copy full target (N5-B) */}
       <div
-        onClick={handleCopy}
+        onClick={() => {
+          if (window.getSelection()?.toString()) {
+            return;
+          }
+          handleCopy();
+        }}
         title={item.type === 'file' ? t('clickToCopyPath') : t('clickToCopyUrl')}
         className="qf-path-capsule font-mono-path mt-2 flex items-start justify-between gap-2 rounded-md px-2.5 py-1.5 text-[12px] leading-[1.45] break-all cursor-pointer transition-colors"
         style={{
@@ -312,17 +317,19 @@ export const ItemCard: React.FC<ItemCardProps> = ({
             type="button"
             aria-label={t('moreActions')}
             aria-haspopup="menu"
-            aria-expanded={menuPos !== null}
+            aria-expanded={menuAnchor !== null}
             title={t('moreActions')}
             onClick={(e) => {
               e.stopPropagation();
-              const rect = e.currentTarget.getBoundingClientRect();
-              setMenuPos({ x: rect.right - 164, y: rect.bottom + 4 });
+              const trigger = e.currentTarget;
+              setMenuAnchor((prev) =>
+                prev ? null : { kind: 'element', element: trigger, align: 'right' },
+              );
             }}
             className="qf-icon-btn inline-flex h-7 w-7 items-center justify-center rounded-md transition-colors cursor-pointer"
             style={{
-              backgroundColor: menuPos ? 'var(--bg-hover)' : 'transparent',
-              color: menuPos ? 'var(--text-primary)' : 'var(--text-muted)',
+              backgroundColor: menuAnchor ? 'var(--bg-hover)' : 'transparent',
+              color: menuAnchor ? 'var(--text-primary)' : 'var(--text-muted)',
             }}
           >
             <MoreHorizontal size={15} />
@@ -331,11 +338,11 @@ export const ItemCard: React.FC<ItemCardProps> = ({
       </div>
 
       <ContextMenu
-        open={menuPos !== null}
-        position={menuPos}
+        open={menuAnchor !== null}
+        anchor={menuAnchor}
         items={overflowItems}
         ariaLabel={t('moreActions')}
-        onClose={() => setMenuPos(null)}
+        onClose={() => setMenuAnchor(null)}
       />
     </article>
   );

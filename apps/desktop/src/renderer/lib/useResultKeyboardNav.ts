@@ -27,6 +27,8 @@ export function resolveInitialActiveIndex(
 interface UseResultKeyboardNavOptions {
   itemCount: number;
   hasSearchQuery: boolean;
+  /** Changes whenever the search/filter criteria change so activeIndex resets even if itemCount stays equal. */
+  resetKey: string;
   disabled: boolean;
   onOpenIndex: (index: number) => void;
   onShowInFolderIndex: (index: number) => void;
@@ -34,12 +36,14 @@ interface UseResultKeyboardNavOptions {
 
 /**
  * Manages active-card keyboard navigation (ArrowDown / ArrowUp / Enter / Ctrl+Enter).
+ * - Respects `e.defaultPrevented` so open menus/popovers never leak keystrokes into the result list.
  * - Auto-highlights index 0 when a non-empty search query returns results.
- * - Stays quiet (null) during empty-query browsing until ArrowDown/ArrowUp is pressed.
+ * - Resets highlight cleanly whenever `resetKey` or `itemCount` changes.
  */
 export function useResultKeyboardNav({
   itemCount,
   hasSearchQuery,
+  resetKey,
   disabled,
   onOpenIndex,
   onShowInFolderIndex,
@@ -51,10 +55,9 @@ export function useResultKeyboardNav({
     resolveInitialActiveIndex(hasSearchQuery, itemCount),
   );
 
-  // Reset active highlight when query mode or list count changes
   useEffect(() => {
     setActiveIndex(resolveInitialActiveIndex(hasSearchQuery, itemCount));
-  }, [hasSearchQuery, itemCount]);
+  }, [hasSearchQuery, itemCount, resetKey]);
 
   useEffect(() => {
     if (disabled || itemCount <= 0) {
@@ -62,9 +65,11 @@ export function useResultKeyboardNav({
     }
 
     const handleKeyDown = (e: KeyboardEvent): void => {
+      if (e.defaultPrevented) {
+        return;
+      }
       const target = e.target as HTMLElement | null;
-      const isTextArea = target?.tagName === 'TEXTAREA';
-      if (isTextArea) {
+      if (target?.tagName === 'TEXTAREA') {
         return;
       }
 
@@ -75,7 +80,6 @@ export function useResultKeyboardNav({
         e.preventDefault();
         setActiveIndex((prev) => computeNextActiveIndex(prev, -1, itemCount));
       } else if (e.key === 'Enter' && activeIndex !== null && activeIndex < itemCount) {
-        // Avoid hijacking Enter on non-search interactive buttons/links
         const isSearchInput =
           target?.tagName === 'INPUT' && target.getAttribute('data-qf-search') === 'true';
         const isOtherInteractive =
@@ -84,7 +88,9 @@ export function useResultKeyboardNav({
           (target.tagName === 'BUTTON' ||
             target.tagName === 'A' ||
             target.tagName === 'INPUT' ||
-            target.getAttribute('role') === 'button');
+            target.getAttribute('role') === 'button' ||
+            target.getAttribute('role') === 'menuitem' ||
+            target.getAttribute('role') === 'option');
         if (isOtherInteractive) {
           return;
         }

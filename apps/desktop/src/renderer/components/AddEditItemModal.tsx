@@ -1,9 +1,9 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import type { ItemRecord, ItemType, TagNode } from '@quick-find/core';
-import { Check, FileText, FolderOpen, Globe, Info, Plus, Search, X } from 'lucide-react';
+import { Check, FileText, FolderOpen, Globe, Info, Plus, Search } from 'lucide-react';
 import { useI18n } from '../i18n/index.js';
 import { getBridge } from '../lib/bridge.js';
-import { useFocusTrap } from '../lib/useFocusTrap.js';
+import { ModalDialog } from './ModalDialog.js';
 import { SelectMenu } from './SelectMenu.js';
 
 interface AddEditItemModalProps {
@@ -29,7 +29,6 @@ export const AddEditItemModal: React.FC<AddEditItemModalProps> = ({
 }) => {
   const { t } = useI18n();
   const bridge = getBridge();
-  const dialogRef = useRef<HTMLDivElement>(null);
 
   const [editingItem, setEditingItem] = useState<ItemRecord | null>(
     mode === 'edit' ? (initialItem ?? null) : null,
@@ -54,8 +53,6 @@ export const AddEditItemModal: React.FC<AddEditItemModalProps> = ({
   const [newTagParentId, setNewTagParentId] = useState<string>('');
   const [newTagError, setNewTagError] = useState<string | null>(null);
 
-  useFocusTrap(dialogRef, true);
-
   const isDirty = useMemo(() => {
     const baseTarget = editingItem?.target ?? initialFilePath ?? '';
     const baseTitle = editingItem?.title ?? '';
@@ -69,16 +66,6 @@ export const AddEditItemModal: React.FC<AddEditItemModalProps> = ({
       currentTags !== baseTags
     );
   }, [editingItem, initialFilePath, target, title, description, selectedTagIds]);
-
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape') {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [onClose]);
 
   const filteredTags = useMemo(() => {
     const q = tagSearch.trim().toLowerCase();
@@ -182,47 +169,22 @@ export const AddEditItemModal: React.FC<AddEditItemModalProps> = ({
   const isEditMode = editingItem !== null;
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget && !isDirty) {
-          onClose();
+    <ModalDialog
+      title={isEditMode ? t('editModalTitle') : t('addModalTitle')}
+      onClose={onClose}
+      closeOnBackdrop={!isDirty}
+      closeOnEscape={!isDirty}
+      onEscape={() => {
+        if (creatingTag) {
+          setCreatingTag(false);
+          return true;
         }
+        return false;
       }}
+      size="md"
     >
-      <div
-        ref={dialogRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="add-edit-modal-title"
-        className="flex max-h-[88vh] w-full max-w-[560px] flex-col overflow-hidden rounded-xl"
-        style={{
-          backgroundColor: 'var(--bg-card)',
-          border: '1px solid var(--border)',
-          boxShadow: 'var(--shadow-modal)',
-        }}
-      >
-        {/* Header */}
-        <div
-          className="flex items-center justify-between px-5 py-3.5"
-          style={{ borderBottom: '1px solid var(--border)' }}
-        >
-          <h2 id="add-edit-modal-title" className="m-0 text-[15px] font-semibold">
-            {isEditMode ? t('editModalTitle') : t('addModalTitle')}
-          </h2>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label={t('close')}
-            className="qf-icon-btn flex h-7 w-7 items-center justify-center rounded-md transition-colors cursor-pointer"
-            style={{ color: 'var(--text-muted)' }}
-          >
-            <X size={16} />
-          </button>
-        </div>
-
-        {/* Form body */}
-        <form onSubmit={handleSubmit} className="flex flex-1 flex-col overflow-hidden">
+      {/* Form body */}
+      <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col overflow-hidden">
           <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
             {showDuplicateBanner && (
               <div
@@ -434,11 +396,11 @@ export const AddEditItemModal: React.FC<AddEditItemModalProps> = ({
               )}
 
               <div
-                className="overflow-hidden rounded-lg"
+                className="qf-search-wrap rounded-lg"
                 style={{ border: '1px solid var(--border-strong)' }}
               >
                 <div
-                  className="qf-search-wrap flex items-center gap-2 px-2.5 py-1.5"
+                  className="flex items-center gap-2 rounded-t-lg px-2.5 py-1.5"
                   style={{
                     backgroundColor: 'var(--bg-input)',
                     borderBottom: '1px solid var(--border)',
@@ -456,7 +418,7 @@ export const AddEditItemModal: React.FC<AddEditItemModalProps> = ({
                 </div>
 
                 <div
-                  className="max-h-36 overflow-y-auto p-1.5"
+                  className="max-h-36 overflow-y-auto rounded-b-lg p-1.5"
                   style={{ backgroundColor: 'var(--bg-card)' }}
                 >
                   {filteredTags.length === 0 ? (
@@ -546,7 +508,6 @@ export const AddEditItemModal: React.FC<AddEditItemModalProps> = ({
             </button>
           </div>
         </form>
-      </div>
-    </div>
-  );
-};
+      </ModalDialog>
+    );
+  };

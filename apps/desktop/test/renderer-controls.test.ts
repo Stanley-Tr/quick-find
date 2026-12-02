@@ -33,7 +33,7 @@ describe('formatKeyEventToAccelerator', () => {
     ).toEqual({ status: 'modifier_only' });
   });
 
-  it('rejects bare keys without any modifier', () => {
+  it('rejects bare keys and bare Shift+<char> that would hijack global typing', () => {
     expect(
       formatKeyEventToAccelerator({
         key: 'k',
@@ -44,9 +44,55 @@ describe('formatKeyEventToAccelerator', () => {
         metaKey: false,
       }),
     ).toEqual({ status: 'missing_modifier' });
+
+    expect(
+      formatKeyEventToAccelerator({
+        key: 'A',
+        code: 'KeyA',
+        ctrlKey: false,
+        altKey: false,
+        shiftKey: true,
+        metaKey: false,
+      }),
+    ).toEqual({ status: 'missing_modifier' });
   });
 
-  it('formats standard modifier + letter/space/function combos canonically', () => {
+  it('rejects Windows Meta/Win key and unsupported keys like CapsLock', () => {
+    expect(
+      formatKeyEventToAccelerator({
+        key: 'f',
+        code: 'KeyF',
+        ctrlKey: false,
+        altKey: false,
+        shiftKey: false,
+        metaKey: true,
+      }),
+    ).toEqual({ status: 'unsupported_key' });
+
+    expect(
+      formatKeyEventToAccelerator({
+        key: 'CapsLock',
+        code: 'CapsLock',
+        ctrlKey: true,
+        altKey: false,
+        shiftKey: false,
+        metaKey: false,
+      }),
+    ).toEqual({ status: 'unsupported_key' });
+  });
+
+  it('allows F1-F24 standalone or with Shift, and formats standard combos canonically', () => {
+    expect(
+      formatKeyEventToAccelerator({
+        key: 'F9',
+        code: 'F9',
+        ctrlKey: false,
+        altKey: false,
+        shiftKey: false,
+        metaKey: false,
+      }),
+    ).toEqual({ status: 'ok', accelerator: 'F9' });
+
     expect(
       formatKeyEventToAccelerator({
         key: 'F',
@@ -71,14 +117,24 @@ describe('formatKeyEventToAccelerator', () => {
 
     expect(
       formatKeyEventToAccelerator({
-        key: 'F2',
-        code: 'F2',
+        key: '!',
+        code: 'Digit1',
         ctrlKey: true,
         altKey: false,
         shiftKey: true,
         metaKey: false,
       }),
-    ).toEqual({ status: 'ok', accelerator: 'Ctrl+Shift+F2' });
+    ).toEqual({ status: 'ok', accelerator: 'Ctrl+Shift+1' });
+
+    expect(
+      formatKeyEventToAccelerator({
+        key: '+',
+        ctrlKey: true,
+        altKey: false,
+        shiftKey: false,
+        metaKey: false,
+      }),
+    ).toEqual({ status: 'ok', accelerator: 'Ctrl+Plus' });
   });
 });
 

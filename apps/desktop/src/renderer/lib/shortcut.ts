@@ -44,13 +44,16 @@ const SPECIAL_KEY_MAP: Record<string, string> = {
   '+': 'Plus',
 };
 
+function isFunctionKey(key: string): boolean {
+  return /^F([1-9]|1[0-9]|2[0-4])$/i.test(key);
+}
+
 function normalizePrimaryKey(key: string, code?: string): string | null {
   if (SPECIAL_KEY_MAP[key]) {
     return SPECIAL_KEY_MAP[key];
   }
 
-  // Function keys F1-F24
-  if (/^F([1-9]|1[0-9]|2[0-4])$/i.test(key)) {
+  if (isFunctionKey(key)) {
     return key.toUpperCase();
   }
 
@@ -73,7 +76,6 @@ function normalizePrimaryKey(key: string, code?: string): string | null {
     return key.toUpperCase();
   }
 
-  // Common punctuation keys valid in Electron accelerators
   if (/^[`\-=[\]\\;',./]$/.test(key)) {
     return key;
   }
@@ -88,7 +90,8 @@ function normalizePrimaryKey(key: string, code?: string): string | null {
  * Invariants:
  * - Escape cancels recording.
  * - Bare modifier presses return `modifier_only` (wait for primary key).
- * - At least one modifier (Ctrl / Alt / Shift) is required so regular typing is never hijacked.
+ * - Windows `metaKey` (Win key) is rejected instead of silently mapped to Ctrl.
+ * - Non-function keys require Ctrl or Alt (bare Shift+<char> is rejected so capital typing is never hijacked).
  */
 export function formatKeyEventToAccelerator(
   input: ShortcutKeyInput,
@@ -101,8 +104,22 @@ export function formatKeyEventToAccelerator(
     return { status: 'modifier_only' };
   }
 
+  if (input.metaKey) {
+    return { status: 'unsupported_key' };
+  }
+
+  const primary = normalizePrimaryKey(input.key, input.code);
+  if (!primary) {
+    return { status: 'unsupported_key' };
+  }
+
+  const hasSafeModifier = input.ctrlKey || input.altKey;
+  if (!hasSafeModifier && !isFunctionKey(primary)) {
+    return { status: 'missing_modifier' };
+  }
+
   const modifiers: string[] = [];
-  if (input.ctrlKey || input.metaKey) {
+  if (input.ctrlKey) {
     modifiers.push('Ctrl');
   }
   if (input.altKey) {
@@ -110,15 +127,6 @@ export function formatKeyEventToAccelerator(
   }
   if (input.shiftKey) {
     modifiers.push('Shift');
-  }
-
-  if (modifiers.length === 0) {
-    return { status: 'missing_modifier' };
-  }
-
-  const primary = normalizePrimaryKey(input.key, input.code);
-  if (!primary) {
-    return { status: 'unsupported_key' };
   }
 
   return {

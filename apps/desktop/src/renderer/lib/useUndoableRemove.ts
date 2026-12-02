@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ItemRecord } from '@quick-find/core';
-import type { UndoEntry } from '../components/UndoToast.js';
+
+export interface UndoEntry {
+  itemId: string;
+  label: string;
+  remainingMs: number;
+}
 
 const UNDO_TIMEOUT_MS = 5000;
 const TICK_MS = 100;
@@ -12,9 +17,9 @@ interface UseUndoableRemoveOptions {
 
 /**
  * Manages optimistic 5-second undoable removal with:
- * - Immediate commit of any prior pending delete on rapid removals or beforeunload
+ * - Race-free synchronous pending handoff & serialized commit queue on rapid removals (P1 #7)
  * - Pause/resume on toast hover or focus (WCAG 2.2.1)
- * - Global Ctrl+Z undo shortcut while toast is active
+ * - Stable global Ctrl+Z listener (only bound while active, not re-bound every 100ms tick)
  */
 export function useUndoableRemove({
   onCommitRemove,
@@ -22,7 +27,7 @@ export function useUndoableRemove({
 }: UseUndoableRemoveOptions): {
   hiddenItemId: string | null;
   undoEntry: UndoEntry | null;
-  scheduleRemove: (item: ItemRecord) => Promise<void>;
+  scheduleRemove: (item: ItemRecord) => void;
   undoRemove: () => void;
   setPaused: (paused: boolean) => void;
 } {
@@ -30,10 +35,19 @@ export function useUndoableRemove({
   const [paused, setPaused] = useState(false);
   const pendingItemRef = useRef<ItemRecord | null>(null);
   const remainingMsRef = useRef<number>(0);
+  const commitChainRef = useRef<Promise<void>>(Promise.resolve());
   const onCommitRef = useRef(onCommitRemove);
   onCommitRef.current = onCommitRemove;
 
-  const commitPendingNow = useCallback(async () => {
+  const enqueueCommit = useCallback((itemId: string) => {
+    commitChainRef.current = commitChainRef.current
+      .then(() => onCommitRef.current(itemId))
+      .catch(() => {
+        // Keep queue alive even if a single commit fails
+      });
+  }, []);
+
+  const commitPendingNow = useCallback(() => {
     const pending = pendingItemRef.current;
     if (!pending) {
       return;
@@ -42,12 +56,13 @@ export function useUndoableRemove({
     remainingMsRef.current = 0;
     setPaused(false);
     setUndoEntry(null);
-    await onCommitRef.current(pending.id);
-  }, []);
+    enqueueCommit(pending.id);
+  }, [enqueueCommit]);
 
   const scheduleRemove = useCallback(
-    async (item: ItemRecord) => {
-      await commitPendingNow();
+    (item: ItemRecord) => {
+      // Synchronously capture any prior pending delete before installing the new one (fixes rapid triple-delete race)
+      const prior = pendingItemRef.current;
       const label = item.title.trim() || item.fileName || item.target;
       pendingItemRef.current = item;
       remainingMsRef.current = UNDO_TIMEOUT_MS;
@@ -57,8 +72,12 @@ export function useUndoableRemove({
         label,
         remainingMs: UNDO_TIMEOUT_MS,
       });
+
+      if (prior && prior.id !== item.id) {
+        enqueueCommit(prior.id);
+      }
     },
-    [commitPendingNow],
+    [enqueueCommit],
   );
 
   const undoRemove = useCallback(() => {
@@ -71,9 +90,11 @@ export function useUndoableRemove({
     setUndoEntry(null);
   }, []);
 
+  const hasUndo = undoEntry !== null;
+
   // Countdown tick (pauses while hovered or focused)
   useEffect(() => {
-    if (!undoEntry || paused) {
+    if (!hasUndo || paused) {
       return;
     }
     const interval = setInterval(() => {
@@ -81,13 +102,13 @@ export function useUndoableRemove({
       remainingMsRef.current = next;
       if (next <= 0) {
         clearInterval(interval);
-        void commitPendingNow();
+        commitPendingNow();
       } else {
         setUndoEntry((prev) => (prev ? { ...prev, remainingMs: next } : null));
       }
     }, TICK_MS);
     return () => clearInterval(interval);
-  }, [undoEntry !== null, paused, commitPendingNow]);
+  }, [hasUndo, paused, commitPendingNow]);
 
   // Flush before window unload so removal isn't lost
   useEffect(() => {
@@ -102,9 +123,9 @@ export function useUndoableRemove({
     return () => window.removeEventListener('beforeunload', onBeforeUnload);
   }, []);
 
-  // Ctrl+Z shortcut while Undo toast is visible and no modal/input owns undo
+  // Stable Ctrl+Z listener (depends on boolean hasUndo, not the 100ms-ticking undoEntry object)
   useEffect(() => {
-    if (!undoEntry || disableCtrlZ) {
+    if (!hasUndo || disableCtrlZ) {
       return;
     }
     const onKeyDown = (e: KeyboardEvent): void => {
@@ -123,7 +144,7 @@ export function useUndoableRemove({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [undoEntry, disableCtrlZ, undoRemove]);
+  }, [hasUndo, disableCtrlZ, undoRemove]);
 
   return {
     hiddenItemId: undoEntry?.itemId ?? null,

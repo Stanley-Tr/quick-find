@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="tbBack" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#D2E8FF"/>
+      <stop offset="100%" stop-color="#96CBFF"/>
+    </linearGradient>
+    <linearGradient id="tbFront" x1="0" y1="0" x2="0.12" y2="1">
+      <stop offset="0%" stop-color="#52A5FF"/>
+      <stop offset="100%" stop-color="#1C68E3"/>
+    </linearGradient>
+    <linearGradient id="tbLens" x1="0.15" y1="0.1" x2="0.85" y2="0.95">
+      <stop offset="0%" stop-color="#EEFDFF"/>
+      <stop offset="100%" stop-color="#98E5FF"/>
+    </linearGradient>
+  </defs>
+
+  <path d="M 8 8
+           H 22
+           C 24.5 8, 26.5 9.5, 28 11.5
+           L 29.5 13.5
+           H 48
+           C 51 13.5, 53 15.5, 53 18.5
+           V 46
+           C 53 49, 51 51, 48 51
+           H 9
+           C 6 51, 4 49, 4 46
+           V 12
+           C 4 9.8, 5.8 8, 8 8 Z"
+        fill="url(#tbBack)" stroke="#1850BC" stroke-width="2.8" stroke-linejoin="round"/>
+
+  <path d="M 4 22
+           C 4 19.5, 6 17.5, 8.5 17.5
+           H 24.5
+           L 29 13.5
+           H 50.5
+           C 53 13.5, 55 15.5, 55 18
+           V 46.5
+           C 55 49, 53 51, 50.5 51
+           H 8.5
+           C 6 51, 4 49, 4 46.5
+           Z"
+        fill="url(#tbFront)" stroke="#1850BC" stroke-width="2.8" stroke-linejoin="round"/>
+
+  <line x1="49" y1="47" x2="58.5" y2="56.5" stroke="#1850BC" stroke-width="8.6" stroke-linecap="round"/>
+  <line x1="49" y1="47" x2="58.5" y2="56.5" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round"/>
+
+  <circle cx="39.5" cy="37.5" r="15.5" fill="#FFFFFF" stroke="#1850BC" stroke-width="2.8"/>
+  <circle cx="39.5" cy="37.5" r="10.8" fill="url(#tbLens)" stroke="#1850BC" stroke-width="2"/>
+
+  <path d="M 32.5 38.5 A 7.2 7.2 0 0 1 39 30.5"
+        fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round"/>
+
+  <path d="M 43.2 31.2
+           Q 43.5 35.2, 47.5 35.5
+           Q 43.5 35.8, 43.2 39.8
+           Q 42.9 35.8, 38.9 35.5
+           Q 42.9 35.2, 43.2 31.2 Z"
+        fill="#F5960A"/>
+</svg>

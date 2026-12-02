@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <linearGradient id="folderBack" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#D4E9FF"/>
+      <stop offset="100%" stop-color="#A1CEFF"/>
+    </linearGradient>
+    <linearGradient id="folderMid" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#92CAFF"/>
+      <stop offset="100%" stop-color="#60ACFF"/>
+    </linearGradient>
+    <linearGradient id="folderFront" x1="0" y1="0" x2="0.12" y2="1">
+      <stop offset="0%" stop-color="#52A5FF"/>
+      <stop offset="52%" stop-color="#2B82FA"/>
+      <stop offset="100%" stop-color="#1B66E0"/>
+    </linearGradient>
+    <linearGradient id="rimGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#E6F2FF"/>
+    </linearGradient>
+    <linearGradient id="lensGrad" x1="0.15" y1="0.1" x2="0.85" y2="0.95">
+      <stop offset="0%" stop-color="#EEFDFF"/>
+      <stop offset="55%" stop-color="#C4F3FF"/>
+      <stop offset="100%" stop-color="#94E2FF"/>
+    </linearGradient>
+    <linearGradient id="starGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FFBE2E"/>
+      <stop offset="100%" stop-color="#EA7F00"/>
+    </linearGradient>
+    <filter id="lensShadow" x="-20%" y="-20%" width="145%" height="145%">
+      <feDropShadow dx="-4" dy="5" stdDeviation="6" flood-color="#0D3585" flood-opacity="0.30"/>
+    </filter>
+  </defs>
+
+  <!-- Back folder tab & body -->
+  <path d="M 30 34
+           H 84
+           C 93 34, 99 39, 105 47
+           L 111 55
+           H 192
+           C 202 55, 210 63, 210 73
+           V 184
+           C 210 194, 202 202, 192 202
+           H 34
+           C 24 202, 16 194, 16 184
+           V 48
+           C 16 40, 22 34, 30 34 Z"
+        fill="url(#folderBack)" stroke="#1952BF" stroke-width="7.5" stroke-linejoin="round"/>
+
+  <!-- Middle paper sheet -->
+  <path d="M 32 72
+           C 32 64, 38 58, 46 58
+           H 118
+           C 125 58, 130 62, 134 68
+           L 138 74
+           H 198
+           C 205 74, 210 79, 210 86
+           V 184
+           H 32 Z"
+        fill="url(#folderMid)" stroke="#1952BF" stroke-width="6.5" stroke-linejoin="round"/>
+
+  <!-- Front folder cover -->
+  <path d="M 16 100
+           C 16 90, 24 82, 34 82
+           H 92
+           C 100 82, 106 78, 111 72
+           L 116 66
+           C 120 62, 126 60, 132 60
+           H 202
+           C 212 60, 220 68, 220 78
+           V 184
+           C 220 194, 212 202, 202 202
+           H 34
+           C 24 202, 16 194, 16 184
+           Z"
+        fill="url(#folderFront)" stroke="#1952BF" stroke-width="7.5" stroke-linejoin="round"/>
+
+  <!-- Subtle top sheen on front cover -->
+  <path d="M 24 100 C 24 94, 28 90, 34 90 H 93 C 102 90, 109 86, 115 79 L 120 73 C 123 70, 127 68, 132 68 H 202 C 208 68, 212 72, 212 78"
+        fill="none" stroke="#96CEFF" stroke-width="4" stroke-linecap="round" opacity="0.72"/>
+
+  <!-- Magnifying glass group -->
+  <g filter="url(#lensShadow)">
+    <line x1="198" y1="188" x2="230" y2="220" stroke="#1952BF" stroke-width="27" stroke-linecap="round"/>
+    <line x1="198" y1="188" x2="230" y2="220" stroke="url(#rimGrad)" stroke-width="14" stroke-linecap="round"/>
+    <circle cx="158" cy="148" r="58" fill="url(#rimGrad)" stroke="#1952BF" stroke-width="7.5"/>
+    <circle cx="158" cy="148" r="42" fill="url(#lensGrad)" stroke="#1952BF" stroke-width="6"/>
+    <path d="M 131 151 A 29 29 0 0 1 157 120"
+          fill="none" stroke="#FFFFFF" stroke-width="7.5" stroke-linecap="round" opacity="0.94"/>
+    <path d="M 173 125
+             Q 174 139, 188 140
+             Q 174 141, 173 155
+             Q 172 141, 158 140
+             Q 172 139, 173 125 Z"
+          fill="url(#starGrad)"/>
+  </g>
+</svg>

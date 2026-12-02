@@ -18,11 +18,17 @@ asarUnpack:
 extraResources:
   - from: '../../packages/mcp-server/dist/index.cjs'
     to: 'mcp-server/index.cjs'
+  - from: '../../assets/quick-find.ico'
+    to: 'assets/quick-find.ico'
+  - from: '../../assets/quick-find-tray.ico'
+    to: 'assets/quick-find-tray.ico'
   - from: '../../assets/quick-find-icon.png'
     to: 'assets/quick-find-icon.png'
+  - from: '../../assets/quick-find-tray.png'
+    to: 'assets/quick-find-tray.png'
 
 win:
-  icon: '../../assets/quick-find-icon.png'
+  icon: '../../assets/quick-find.ico'
   artifactName: 'QuickFind-Portable-${version}-win-${arch}.${ext}'
   target:
     - target: nsis

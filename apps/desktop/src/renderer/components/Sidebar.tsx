@@ -16,7 +16,7 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react';
-import appIconUrl from '../../../../../assets/quick-find-icon.png';
+import appIconUrl from '../../../../../assets/quick-find-brand.svg';
 import { useI18n } from '../i18n/index.js';
 
 export type BuiltInView = 'all' | 'untagged' | 'pinned' | 'files' | 'urls';
@@ -234,7 +234,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             alt="Quick Find"
             width={22}
             height={22}
-            className="h-[22px] w-[22px] shrink-0 rounded-md"
+            className="h-[22px] w-[22px] shrink-0"
           />
           <span className="truncate text-[14px] font-semibold tracking-tight">
             {t('appName')}

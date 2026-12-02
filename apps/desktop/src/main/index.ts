@@ -28,11 +28,35 @@ let isQuitting = false;
 let activeShortcut: string | null = null;
 let boundsSaveTimer: ReturnType<typeof setTimeout> | null = null;
 
-function resolveIconPath(): string {
+function resolveAssetPath(filename: string): string {
   if (app.isPackaged) {
-    return path.join(process.resourcesPath, 'assets', 'quick-find-icon.png');
+    return path.join(process.resourcesPath, 'assets', filename);
   }
-  return path.resolve(__dirname, '..', '..', '..', '..', 'assets', 'quick-find-icon.png');
+  return path.resolve(__dirname, '..', '..', '..', '..', 'assets', filename);
+}
+
+function resolveAppIconPath(): string {
+  if (process.platform === 'win32') {
+    const icoPath = resolveAssetPath('quick-find.ico');
+    if (fs.existsSync(icoPath)) {
+      return icoPath;
+    }
+  }
+  return resolveAssetPath('quick-find-icon.png');
+}
+
+function resolveTrayIconPath(): string {
+  if (process.platform === 'win32') {
+    const trayIco = resolveAssetPath('quick-find-tray.ico');
+    if (fs.existsSync(trayIco)) {
+      return trayIco;
+    }
+  }
+  const trayPng = resolveAssetPath('quick-find-tray.png');
+  if (fs.existsSync(trayPng)) {
+    return trayPng;
+  }
+  return resolveAssetPath('quick-find-icon.png');
 }
 
 function showAndFocusWindow(focusSearch = false): void {
@@ -85,12 +109,17 @@ function setupTray(): void {
   if (tray) {
     return;
   }
-  const iconPath = resolveIconPath();
-  const image = fs.existsSync(iconPath)
-    ? nativeImage.createFromPath(iconPath).resize({ width: 16, height: 16 })
-    : nativeImage.createEmpty();
-
-  tray = new Tray(image);
+  const trayIconPath = resolveTrayIconPath();
+  // On Windows, passing the multi-frame .ico path directly lets Shell pick
+  // the exact 16/20/24/32px optical frame matching the current display DPI.
+  if (process.platform === 'win32' && trayIconPath.endsWith('.ico') && fs.existsSync(trayIconPath)) {
+    tray = new Tray(trayIconPath);
+  } else {
+    const image = fs.existsSync(trayIconPath)
+      ? nativeImage.createFromPath(trayIconPath)
+      : nativeImage.createEmpty();
+    tray = new Tray(image);
+  }
   tray.setToolTip('Quick Find · 速寻');
 
   const buildMenu = () =>
@@ -120,7 +149,7 @@ function setupTray(): void {
 }
 
 function createMainWindow(settings: AppSettings): BrowserWindow {
-  const iconPath = resolveIconPath();
+  const iconPath = resolveAppIconPath();
 
   const win = new BrowserWindow({
     width: settings.windowBounds.width,

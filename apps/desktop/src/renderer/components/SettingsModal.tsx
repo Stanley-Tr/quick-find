@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Check,
   Copy,
@@ -20,6 +20,9 @@ import type {
 } from '../../shared/types.js';
 import { useI18n } from '../i18n/index.js';
 import { getBridge } from '../lib/bridge.js';
+import { useFocusTrap } from '../lib/useFocusTrap.js';
+import { SelectMenu } from './SelectMenu.js';
+import { ShortcutRecorder } from './ShortcutRecorder.js';
 
 type SettingsTab = 'appearance' | 'general' | 'data' | 'mcp';
 
@@ -98,28 +101,36 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 }) => {
   const { t } = useI18n();
   const bridge = getBridge();
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const copiedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [tab, setTab] = useState<SettingsTab>('appearance');
-  const [shortcutDraft, setShortcutDraft] = useState(settings.globalShortcut);
+  const [recordingShortcut, setRecordingShortcut] = useState(false);
   const [shortcutError, setShortcutError] = useState<string | null>(null);
   const [mcpInfo, setMcpInfo] = useState<McpConfigInfo | null>(null);
   const [copiedMcp, setCopiedMcp] = useState(false);
   const [checkingBroken, setCheckingBroken] = useState(false);
   const [confirmOverwrite, setConfirmOverwrite] = useState(false);
 
+  useFocusTrap(dialogRef, true);
+
   useEffect(() => {
-    setShortcutDraft(settings.globalShortcut);
-  }, [settings.globalShortcut]);
+    return () => {
+      if (copiedTimerRef.current) {
+        clearTimeout(copiedTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape') {
+      if (e.key === 'Escape' && !recordingShortcut) {
         onClose();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [onClose]);
+  }, [onClose, recordingShortcut]);
 
   useEffect(() => {
     if (tab === 'mcp') {
@@ -131,9 +142,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     }
   }, [tab, bridge]);
 
-  const handleApplyShortcut = async (): Promise<void> => {
+  const handleCommitShortcut = async (accelerator: string): Promise<void> => {
     setShortcutError(null);
-    const res = await onUpdateSettings({ globalShortcut: shortcutDraft.trim() });
+    const res = await onUpdateSettings({ globalShortcut: accelerator });
     if (res.shortcutError) {
       setShortcutError(res.shortcutError);
     } else {
@@ -182,7 +193,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     }
     await bridge.copyText(mcpInfo.configJson);
     setCopiedMcp(true);
-    setTimeout(() => setCopiedMcp(false), 1600);
+    if (copiedTimerRef.current) {
+      clearTimeout(copiedTimerRef.current);
+    }
+    copiedTimerRef.current = setTimeout(() => setCopiedMcp(false), 1600);
   };
 
   const navTabs: Array<{ id: SettingsTab; label: string; icon: React.ReactNode }> = [
@@ -202,8 +216,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       }}
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
+        aria-labelledby="settings-modal-title"
         className="flex h-[540px] max-h-[90vh] w-full max-w-[740px] flex-col overflow-hidden rounded-xl"
         style={{
           backgroundColor: 'var(--bg-card)',
@@ -216,12 +232,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           className="flex items-center justify-between px-5 py-3.5"
           style={{ borderBottom: '1px solid var(--border)' }}
         >
-          <h2 className="m-0 text-[15px] font-semibold">{t('settingsTitle')}</h2>
+          <h2 id="settings-modal-title" className="m-0 text-[15px] font-semibold">
+            {t('settingsTitle')}
+          </h2>
           <button
             type="button"
             onClick={onClose}
             aria-label={t('close')}
-            className="flex h-7 w-7 items-center justify-center rounded-md cursor-pointer"
+            className="qf-icon-btn flex h-7 w-7 items-center justify-center rounded-md transition-colors cursor-pointer"
             style={{ color: 'var(--text-muted)' }}
           >
             <X size={16} />
@@ -244,7 +262,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   key={item.id}
                   type="button"
                   onClick={() => setTab(item.id)}
-                  className="flex shrink-0 items-center gap-2 rounded-md px-2.5 py-2 text-[12px] font-medium transition-colors cursor-pointer"
+                  className={`flex shrink-0 items-center gap-2 rounded-md px-2.5 py-2 text-[12px] font-medium transition-colors cursor-pointer ${
+                    active ? '' : 'qf-nav-row'
+                  }`}
                   style={{
                     backgroundColor: active ? 'var(--nav-active-bg)' : 'transparent',
                     color: active ? 'var(--nav-active-fg)' : 'var(--text-primary)',
@@ -361,22 +381,18 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </div>
 
                 {/* Language Setting Row */}
-                <SettingRow title={t('localeLabel')} description={t('localeDesc')}>
-                  <select
+                <SettingRow title={t('localeLabel')} description={t('localeDesc')} noBorder>
+                  <SelectMenu<LocaleId>
                     value={settings.locale}
-                    onChange={(e) =>
-                      void onUpdateSettings({ locale: e.target.value as LocaleId })
-                    }
-                    className="rounded-md px-2.5 py-1.5 text-[12px]"
-                    style={{
-                      backgroundColor: 'var(--bg-input)',
-                      border: '1px solid var(--border-strong)',
-                      color: 'var(--text-primary)',
-                    }}
-                  >
-                    <option value="zh-CN">{t('localeZh')}</option>
-                    <option value="en">{t('localeEn')}</option>
-                  </select>
+                    ariaLabel={t('localeLabel')}
+                    compact
+                    align="right"
+                    options={[
+                      { value: 'zh-CN', label: t('localeZh') },
+                      { value: 'en', label: t('localeEn') },
+                    ]}
+                    onChange={(locale) => void onUpdateSettings({ locale })}
+                  />
                 </SettingRow>
               </div>
             )}
@@ -389,6 +405,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 >
                   <ToggleSwitch
                     checked={settings.closeToTray}
+                    ariaLabel={t('closeToTrayLabel')}
                     onChange={(checked) => void onUpdateSettings({ closeToTray: checked })}
                   />
                 </SettingRow>
@@ -399,6 +416,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 >
                   <ToggleSwitch
                     checked={settings.globalShortcutEnabled}
+                    ariaLabel={t('globalShortcutToggleLabel')}
                     onChange={(checked) =>
                       void onUpdateSettings({ globalShortcutEnabled: checked })
                     }
@@ -409,39 +427,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   title={t('globalShortcutKeyLabel')}
                   description={t('globalShortcutKeyDesc')}
                 >
-                  <div className="flex flex-col items-end gap-1">
-                    <div className="flex items-center gap-1.5">
-                      <input
-                        type="text"
-                        disabled={!settings.globalShortcutEnabled}
-                        value={shortcutDraft}
-                        onChange={(e) => setShortcutDraft(e.target.value)}
-                        className="font-mono-path w-32 rounded-md px-2.5 py-1.5 text-[12px] disabled:opacity-50"
-                        style={{
-                          backgroundColor: 'var(--bg-input)',
-                          border: '1px solid var(--border-strong)',
-                          color: 'var(--text-primary)',
-                        }}
-                      />
-                      <button
-                        type="button"
-                        disabled={!settings.globalShortcutEnabled}
-                        onClick={() => void handleApplyShortcut()}
-                        className="rounded-md px-3 py-1.5 text-[12px] font-medium disabled:opacity-50 cursor-pointer"
-                        style={{
-                          backgroundColor: 'var(--accent)',
-                          color: 'var(--accent-fg)',
-                        }}
-                      >
-                        {t('applyShortcutBtn')}
-                      </button>
-                    </div>
-                    {shortcutError && (
-                      <span className="max-w-[240px] text-right text-[11px]" style={{ color: 'var(--danger)' }}>
-                        {shortcutError}
-                      </span>
-                    )}
-                  </div>
+                  <ShortcutRecorder
+                    value={settings.globalShortcut}
+                    disabled={!settings.globalShortcutEnabled}
+                    error={shortcutError}
+                    onCommit={handleCommitShortcut}
+                    onRecordingChange={setRecordingShortcut}
+                  />
                 </SettingRow>
 
                 <SettingRow
@@ -450,6 +442,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 >
                   <ToggleSwitch
                     checked={settings.checkBrokenOnStartup}
+                    ariaLabel={t('checkBrokenStartupLabel')}
                     onChange={(checked) =>
                       void onUpdateSettings({ checkBrokenOnStartup: checked })
                     }
@@ -459,7 +452,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <SettingRow
                   title={t('checkBrokenNowLabel')}
                   description={t('checkBrokenNowDesc')}
-                  noBorder
                 >
                   <button
                     type="button"
@@ -472,7 +464,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         setCheckingBroken(false);
                       }
                     }}
-                    className="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[12px] font-medium cursor-pointer"
+                    className="qf-icon-btn inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[12px] font-medium transition-colors cursor-pointer"
                     style={{
                       backgroundColor: 'var(--bg-path)',
                       border: '1px solid var(--border-strong)',
@@ -483,6 +475,49 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     <span>{t('checkBrokenNowBtn')}</span>
                   </button>
                 </SettingRow>
+
+                {/* Compact read-only In-App Keyboard Shortcuts reference (N4) */}
+                <div className="pt-4">
+                  <div className="text-[13px] font-medium">{t('inAppShortcutsTitle')}</div>
+                  <div className="mt-0.5 text-[12px]" style={{ color: 'var(--text-muted)' }}>
+                    {t('inAppShortcutsDesc')}
+                  </div>
+                  <div
+                    className="mt-2.5 grid grid-cols-1 gap-x-4 gap-y-2 rounded-lg p-3 sm:grid-cols-2"
+                    style={{
+                      backgroundColor: 'var(--bg-path)',
+                      border: '1px solid var(--border)',
+                    }}
+                  >
+                    {[
+                      { keys: 'Ctrl+K / /', label: t('shortcutDescFocusSearch') },
+                      { keys: '↓ / ↑', label: t('shortcutDescNavResults') },
+                      { keys: 'Enter / Ctrl+Enter', label: t('shortcutDescOpenResult') },
+                      { keys: '#', label: t('shortcutDescHashTag') },
+                      { keys: 'Ctrl+B', label: t('shortcutDescToggleSidebar') },
+                      { keys: 'Ctrl+N', label: t('shortcutDescAddItem') },
+                      { keys: 'Ctrl+Z', label: t('shortcutDescUndo') },
+                      { keys: 'Ctrl+,', label: t('shortcutDescOpenSettings') },
+                    ].map((row) => (
+                      <div
+                        key={row.keys}
+                        className="flex items-center justify-between gap-2 text-[11px]"
+                      >
+                        <span style={{ color: 'var(--text-muted)' }}>{row.label}</span>
+                        <kbd
+                          className="font-mono-path shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium"
+                          style={{
+                            backgroundColor: 'var(--bg-card)',
+                            border: '1px solid var(--border-strong)',
+                            color: 'var(--text-primary)',
+                          }}
+                        >
+                          {row.keys}
+                        </kbd>
+                      </div>
+                    ))}
+                  </div>
+                </div>
               </div>
             )}
 
@@ -690,11 +725,13 @@ const SettingRow: React.FC<SettingRowProps> = ({
 
 const ToggleSwitch: React.FC<{
   checked: boolean;
+  ariaLabel: string;
   onChange: (checked: boolean) => void;
-}> = ({ checked, onChange }) => (
+}> = ({ checked, ariaLabel, onChange }) => (
   <button
     type="button"
     role="switch"
+    aria-label={ariaLabel}
     aria-checked={checked}
     onClick={() => onChange(!checked)}
     className="relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors cursor-pointer"

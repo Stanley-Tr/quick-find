@@ -1,8 +1,10 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { DeleteTagChildStrategy, TagNode } from '@quick-find/core';
 import { AlertTriangle, X } from 'lucide-react';
 import { useI18n } from '../i18n/index.js';
 import { getBridge } from '../lib/bridge.js';
+import { useFocusTrap } from '../lib/useFocusTrap.js';
+import { SelectMenu } from './SelectMenu.js';
 
 export type TagModalAction =
   | { kind: 'create'; parentId: string | null }
@@ -25,6 +27,7 @@ export const TagManageModal: React.FC<TagManageModalProps> = ({
 }) => {
   const { t } = useI18n();
   const bridge = getBridge();
+  const dialogRef = useRef<HTMLDivElement>(null);
 
   const [name, setName] = useState(action.kind === 'rename' ? action.tag.name : '');
   const [parentId, setParentId] = useState<string>(
@@ -39,6 +42,8 @@ export const TagManageModal: React.FC<TagManageModalProps> = ({
   const [promoteConflict, setPromoteConflict] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  useFocusTrap(dialogRef, true);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent): void => {
@@ -177,8 +182,10 @@ export const TagManageModal: React.FC<TagManageModalProps> = ({
       }}
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
+        aria-labelledby="tag-manage-modal-title"
         className="w-full max-w-[440px] overflow-hidden rounded-xl"
         style={{
           backgroundColor: 'var(--bg-card)',
@@ -190,12 +197,14 @@ export const TagManageModal: React.FC<TagManageModalProps> = ({
           className="flex items-center justify-between px-5 py-3.5"
           style={{ borderBottom: '1px solid var(--border)' }}
         >
-          <h2 className="m-0 text-[15px] font-semibold">{titleMap[action.kind]}</h2>
+          <h2 id="tag-manage-modal-title" className="m-0 text-[15px] font-semibold">
+            {titleMap[action.kind]}
+          </h2>
           <button
             type="button"
             onClick={onClose}
             aria-label={t('close')}
-            className="flex h-7 w-7 items-center justify-center rounded-md cursor-pointer"
+            className="qf-icon-btn flex h-7 w-7 items-center justify-center rounded-md transition-colors cursor-pointer"
             style={{ color: 'var(--text-muted)' }}
           >
             <X size={16} />
@@ -248,26 +257,22 @@ export const TagManageModal: React.FC<TagManageModalProps> = ({
                 <label className="mb-1.5 block text-[12px] font-medium">
                   {t('tagParentLabel')}
                 </label>
-                <select
+                <SelectMenu
                   value={parentId}
-                  onChange={(e) => {
-                    setParentId(e.target.value);
+                  ariaLabel={t('tagParentLabel')}
+                  fullWidth
+                  options={[
+                    { value: '', label: t('topLevelParent') },
+                    ...validMoveParents.map((tag) => ({
+                      value: tag.id,
+                      label: tag.fullPath,
+                    })),
+                  ]}
+                  onChange={(nextParentId) => {
+                    setParentId(nextParentId);
                     setConflictName(null);
                   }}
-                  className="w-full rounded-lg px-3 py-2 text-[13px]"
-                  style={{
-                    backgroundColor: 'var(--bg-input)',
-                    border: '1px solid var(--border-strong)',
-                    color: 'var(--text-primary)',
-                  }}
-                >
-                  <option value="">{t('topLevelParent')}</option>
-                  {validMoveParents.map((tag) => (
-                    <option key={tag.id} value={tag.id}>
-                      {tag.fullPath}
-                    </option>
-                  ))}
-                </select>
+                />
               </div>
             )}
 
@@ -339,7 +344,7 @@ export const TagManageModal: React.FC<TagManageModalProps> = ({
               </div>
             )}
 
-            {/* E3 conflict merge prompt */}
+            {/* E3 conflict merge prompt (WCAG AA/AAA high-contrast button across all 4 themes) */}
             {conflictName && (
               <div
                 className="space-y-2.5 rounded-lg p-3 text-[12px]"
@@ -358,10 +363,10 @@ export const TagManageModal: React.FC<TagManageModalProps> = ({
                   type="button"
                   disabled={submitting}
                   onClick={() => void executeSubmit(true)}
-                  className="rounded-md px-3 py-1.5 text-[12px] font-medium cursor-pointer"
+                  className="rounded-md px-3 py-1.5 text-[12px] font-semibold transition-opacity hover:opacity-90 cursor-pointer"
                   style={{
-                    backgroundColor: 'var(--warn-border)',
-                    color: '#FFFFFF',
+                    backgroundColor: 'var(--warn-fg)',
+                    color: 'var(--bg-card)',
                   }}
                 >
                   {t('tagMergeConfirm')}
@@ -383,10 +388,10 @@ export const TagManageModal: React.FC<TagManageModalProps> = ({
                   type="button"
                   disabled={submitting}
                   onClick={() => void executeSubmit(true)}
-                  className="rounded-md px-3 py-1.5 text-[12px] font-medium cursor-pointer"
+                  className="rounded-md px-3 py-1.5 text-[12px] font-semibold transition-opacity hover:opacity-90 cursor-pointer"
                   style={{
-                    backgroundColor: 'var(--warn-border)',
-                    color: '#FFFFFF',
+                    backgroundColor: 'var(--warn-fg)',
+                    color: 'var(--bg-card)',
                   }}
                 >
                   {t('tagMergeConfirm')}

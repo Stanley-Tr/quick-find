@@ -1,8 +1,10 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { ItemRecord, ItemType, TagNode } from '@quick-find/core';
 import { Check, FileText, FolderOpen, Globe, Info, Plus, Search, X } from 'lucide-react';
 import { useI18n } from '../i18n/index.js';
 import { getBridge } from '../lib/bridge.js';
+import { useFocusTrap } from '../lib/useFocusTrap.js';
+import { SelectMenu } from './SelectMenu.js';
 
 interface AddEditItemModalProps {
   mode: 'add' | 'edit';
@@ -27,6 +29,7 @@ export const AddEditItemModal: React.FC<AddEditItemModalProps> = ({
 }) => {
   const { t } = useI18n();
   const bridge = getBridge();
+  const dialogRef = useRef<HTMLDivElement>(null);
 
   const [editingItem, setEditingItem] = useState<ItemRecord | null>(
     mode === 'edit' ? (initialItem ?? null) : null,
@@ -50,6 +53,22 @@ export const AddEditItemModal: React.FC<AddEditItemModalProps> = ({
   const [newTagName, setNewTagName] = useState('');
   const [newTagParentId, setNewTagParentId] = useState<string>('');
   const [newTagError, setNewTagError] = useState<string | null>(null);
+
+  useFocusTrap(dialogRef, true);
+
+  const isDirty = useMemo(() => {
+    const baseTarget = editingItem?.target ?? initialFilePath ?? '';
+    const baseTitle = editingItem?.title ?? '';
+    const baseDesc = editingItem?.description ?? '';
+    const baseTags = (editingItem?.tags.map((tag) => tag.id) ?? []).slice().sort().join(',');
+    const currentTags = selectedTagIds.slice().sort().join(',');
+    return (
+      target !== baseTarget ||
+      title !== baseTitle ||
+      description !== baseDesc ||
+      currentTags !== baseTags
+    );
+  }, [editingItem, initialFilePath, target, title, description, selectedTagIds]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent): void => {
@@ -166,14 +185,16 @@ export const AddEditItemModal: React.FC<AddEditItemModalProps> = ({
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget) {
+        if (e.target === e.currentTarget && !isDirty) {
           onClose();
         }
       }}
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
+        aria-labelledby="add-edit-modal-title"
         className="flex max-h-[88vh] w-full max-w-[560px] flex-col overflow-hidden rounded-xl"
         style={{
           backgroundColor: 'var(--bg-card)',
@@ -186,14 +207,14 @@ export const AddEditItemModal: React.FC<AddEditItemModalProps> = ({
           className="flex items-center justify-between px-5 py-3.5"
           style={{ borderBottom: '1px solid var(--border)' }}
         >
-          <h2 className="m-0 text-[15px] font-semibold">
+          <h2 id="add-edit-modal-title" className="m-0 text-[15px] font-semibold">
             {isEditMode ? t('editModalTitle') : t('addModalTitle')}
           </h2>
           <button
             type="button"
             onClick={onClose}
             aria-label={t('close')}
-            className="flex h-7 w-7 items-center justify-center rounded-md cursor-pointer"
+            className="qf-icon-btn flex h-7 w-7 items-center justify-center rounded-md transition-colors cursor-pointer"
             style={{ color: 'var(--text-muted)' }}
           >
             <X size={16} />
@@ -381,23 +402,17 @@ export const AddEditItemModal: React.FC<AddEditItemModalProps> = ({
                         color: 'var(--text-primary)',
                       }}
                     />
-                    <select
+                    <SelectMenu
                       value={newTagParentId}
-                      onChange={(e) => setNewTagParentId(e.target.value)}
-                      className="max-w-[180px] rounded-md px-2 py-1.5 text-[12px]"
-                      style={{
-                        backgroundColor: 'var(--bg-input)',
-                        border: '1px solid var(--border-strong)',
-                        color: 'var(--text-primary)',
-                      }}
-                    >
-                      <option value="">{t('topLevelParent')}</option>
-                      {allTags.map((tag) => (
-                        <option key={tag.id} value={tag.id}>
-                          {tag.fullPath}
-                        </option>
-                      ))}
-                    </select>
+                      ariaLabel={t('tagParentLabel')}
+                      compact
+                      className="max-w-[180px]"
+                      options={[
+                        { value: '', label: t('topLevelParent') },
+                        ...allTags.map((tag) => ({ value: tag.id, label: tag.fullPath })),
+                      ]}
+                      onChange={setNewTagParentId}
+                    />
                     <button
                       type="button"
                       onClick={handleCreateTagExplicitly}
@@ -423,7 +438,7 @@ export const AddEditItemModal: React.FC<AddEditItemModalProps> = ({
                 style={{ border: '1px solid var(--border-strong)' }}
               >
                 <div
-                  className="flex items-center gap-2 px-2.5 py-1.5"
+                  className="qf-search-wrap flex items-center gap-2 px-2.5 py-1.5"
                   style={{
                     backgroundColor: 'var(--bg-input)',
                     borderBottom: '1px solid var(--border)',

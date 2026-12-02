@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import type { ItemRecord } from '@quick-find/core';
 import {
   AlertTriangle,
@@ -9,17 +9,24 @@ import {
   FolderOpen,
   Globe,
   Link2,
+  MoreHorizontal,
   Pencil,
   Pin,
   Trash2,
 } from 'lucide-react';
 import { useI18n } from '../i18n/index.js';
+import {
+  ContextMenu,
+  type ContextMenuEntry,
+  type ContextMenuPosition,
+} from './ContextMenu.js';
 import { HighlightedText } from './HighlightedText.js';
 
 interface ItemCardProps {
   item: ItemRecord;
   keywords: readonly string[];
   isBroken: boolean;
+  isActive?: boolean;
   selectedTagIds: readonly string[];
   onOpen: (item: ItemRecord) => void;
   onShowInFolder: (item: ItemRecord) => void;
@@ -35,6 +42,7 @@ export const ItemCard: React.FC<ItemCardProps> = ({
   item,
   keywords,
   isBroken,
+  isActive = false,
   selectedTagIds,
   onOpen,
   onShowInFolder,
@@ -47,6 +55,23 @@ export const ItemCard: React.FC<ItemCardProps> = ({
 }) => {
   const { t } = useI18n();
   const [copied, setCopied] = useState(false);
+  const [menuPos, setMenuPos] = useState<ContextMenuPosition | null>(null);
+  const articleRef = useRef<HTMLElement>(null);
+  const copiedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    if (isActive && articleRef.current) {
+      articleRef.current.scrollIntoView({ block: 'nearest' });
+    }
+  }, [isActive]);
+
+  useEffect(() => {
+    return () => {
+      if (copiedTimerRef.current) {
+        clearTimeout(copiedTimerRef.current);
+      }
+    };
+  }, []);
 
   const displayTitle =
     item.title.trim() ||
@@ -57,15 +82,57 @@ export const ItemCard: React.FC<ItemCardProps> = ({
   const handleCopy = (): void => {
     onCopyTarget(item);
     setCopied(true);
-    setTimeout(() => setCopied(false), 1500);
+    if (copiedTimerRef.current) {
+      clearTimeout(copiedTimerRef.current);
+    }
+    copiedTimerRef.current = setTimeout(() => setCopied(false), 1500);
   };
+
+  const overflowItems: ContextMenuEntry[] = [
+    {
+      kind: 'item',
+      id: 'pin',
+      label: item.isPinned ? t('actionUnpin') : t('actionPin'),
+      icon: <Pin size={13} />,
+      onSelect: () => onTogglePin(item),
+    },
+    {
+      kind: 'item',
+      id: 'edit',
+      label: t('actionEdit'),
+      icon: <Pencil size={13} />,
+      onSelect: () => onEdit(item),
+    },
+    ...(item.type === 'file' && !isBroken
+      ? [
+          {
+            kind: 'item' as const,
+            id: 'relocate',
+            label: t('actionRelocate'),
+            icon: <Link2 size={13} />,
+            onSelect: () => onRelocate(item),
+          },
+        ]
+      : []),
+    { kind: 'divider', id: 'div-remove' },
+    {
+      kind: 'item',
+      id: 'remove',
+      label: t('actionRemove'),
+      icon: <Trash2 size={13} />,
+      danger: true,
+      onSelect: () => onRemove(item),
+    },
+  ];
 
   return (
     <article
+      ref={articleRef}
       className="qf-card rounded-lg px-4 py-3.5"
       data-status={statusAttr}
+      data-active={isActive ? 'true' : undefined}
     >
-      {/* Header row: Type icon + Title + Status badges + Open count */}
+      {/* Header row: Type icon + Title + Status badges + Open count (hidden when 0) */}
       <div className="flex items-start justify-between gap-2">
         <div className="flex min-w-0 flex-1 items-start gap-2">
           <span
@@ -100,7 +167,7 @@ export const ItemCard: React.FC<ItemCardProps> = ({
           </div>
         </div>
 
-        {/* Status pills + tabular open count */}
+        {/* Status pills + tabular open count (only shown when > 0) */}
         <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
           {isBroken && (
             <button
@@ -132,34 +199,43 @@ export const ItemCard: React.FC<ItemCardProps> = ({
             </span>
           )}
 
-          <span
-            className="tabular-nums text-[11px]"
-            style={{ color: 'var(--text-muted)' }}
-          >
-            {t('openCountLabel', { count: item.openCount })}
-          </span>
+          {item.openCount > 0 && (
+            <span
+              className="tabular-nums text-[11px]"
+              style={{ color: 'var(--text-muted)' }}
+            >
+              {t('openCountLabel', { count: item.openCount })}
+            </span>
+          )}
         </div>
       </div>
 
-      {/* Signature move #2: Monospace Path / URL Capsule (full path, never truncated) */}
+      {/* Signature move #2: Monospace Path / URL Capsule — click to copy full target (N5-B) */}
       <div
-        onClick={() => onOpen(item)}
-        role="button"
-        tabIndex={0}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            onOpen(item);
-          }
-        }}
-        className="font-mono-path mt-2 rounded-md px-2.5 py-1.5 text-[12px] leading-[1.45] break-all cursor-pointer transition-colors"
+        onClick={handleCopy}
+        title={item.type === 'file' ? t('clickToCopyPath') : t('clickToCopyUrl')}
+        className="qf-path-capsule font-mono-path mt-2 flex items-start justify-between gap-2 rounded-md px-2.5 py-1.5 text-[12px] leading-[1.45] break-all cursor-pointer transition-colors"
         style={{
           backgroundColor: 'var(--bg-path)',
           color: 'var(--text-muted)',
           border: '1px solid var(--border)',
         }}
       >
-        <HighlightedText text={item.target} keywords={keywords} />
+        <span className="min-w-0 flex-1">
+          <HighlightedText text={item.target} keywords={keywords} />
+        </span>
+        {copied && (
+          <span
+            className="inline-flex shrink-0 items-center gap-0.5 rounded px-1.5 py-0.5 text-[11px] font-medium"
+            style={{
+              backgroundColor: 'var(--nav-active-bg)',
+              color: 'var(--nav-active-fg)',
+            }}
+          >
+            <Check size={11} />
+            <span>{t('actionCopied')}</span>
+          </span>
+        )}
       </div>
 
       {/* Full untruncated description (PRODUCT.md principle #1 & S2) */}
@@ -172,7 +248,7 @@ export const ItemCard: React.FC<ItemCardProps> = ({
         </p>
       )}
 
-      {/* Tags & quick actions footer */}
+      {/* Tags & streamlined quick actions footer (#4: max 3 primary + `···` overflow) */}
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-1.5">
           {item.tags.map((tag) => {
@@ -194,16 +270,25 @@ export const ItemCard: React.FC<ItemCardProps> = ({
           })}
         </div>
 
-        {/* Action buttons */}
+        {/* Action buttons: Open, Show in Folder (files), Copy, prominent Relocate if broken, + `···` */}
         <div className="flex flex-wrap items-center gap-1">
-          <ActionButton
-            icon={<ExternalLink size={13} />}
-            label={t('actionOpen')}
-            onClick={() => onOpen(item)}
-            primary
-          />
+          {isBroken && item.type === 'file' ? (
+            <ActionButton
+              icon={<Link2 size={13} />}
+              label={t('actionRelocate')}
+              onClick={() => onRelocate(item)}
+              warn
+            />
+          ) : (
+            <ActionButton
+              icon={<ExternalLink size={13} />}
+              label={t('actionOpen')}
+              onClick={() => onOpen(item)}
+              primary
+            />
+          )}
 
-          {item.type === 'file' && (
+          {item.type === 'file' && !isBroken && (
             <ActionButton
               icon={<FolderOpen size={13} />}
               label={t('actionShowInFolder')}
@@ -223,39 +308,35 @@ export const ItemCard: React.FC<ItemCardProps> = ({
             onClick={handleCopy}
           />
 
-          <ActionButton
-            icon={<Pin size={13} />}
-            label={item.isPinned ? t('actionUnpin') : t('actionPin')}
-            onClick={() => onTogglePin(item)}
-            iconOnly
-          />
-
-          <ActionButton
-            icon={<Pencil size={13} />}
-            label={t('actionEdit')}
-            onClick={() => onEdit(item)}
-            iconOnly
-          />
-
-          {item.type === 'file' && (
-            <ActionButton
-              icon={<Link2 size={13} />}
-              label={t('actionRelocate')}
-              onClick={() => onRelocate(item)}
-              iconOnly
-              warn={isBroken}
-            />
-          )}
-
-          <ActionButton
-            icon={<Trash2 size={13} />}
-            label={t('actionRemove')}
-            onClick={() => onRemove(item)}
-            iconOnly
-            danger
-          />
+          <button
+            type="button"
+            aria-label={t('moreActions')}
+            aria-haspopup="menu"
+            aria-expanded={menuPos !== null}
+            title={t('moreActions')}
+            onClick={(e) => {
+              e.stopPropagation();
+              const rect = e.currentTarget.getBoundingClientRect();
+              setMenuPos({ x: rect.right - 164, y: rect.bottom + 4 });
+            }}
+            className="qf-icon-btn inline-flex h-7 w-7 items-center justify-center rounded-md transition-colors cursor-pointer"
+            style={{
+              backgroundColor: menuPos ? 'var(--bg-hover)' : 'transparent',
+              color: menuPos ? 'var(--text-primary)' : 'var(--text-muted)',
+            }}
+          >
+            <MoreHorizontal size={15} />
+          </button>
         </div>
       </div>
+
+      <ContextMenu
+        open={menuPos !== null}
+        position={menuPos}
+        items={overflowItems}
+        ariaLabel={t('moreActions')}
+        onClose={() => setMenuPos(null)}
+      />
     </article>
   );
 };
@@ -264,9 +345,7 @@ interface ActionButtonProps {
   icon: React.ReactNode;
   label: string;
   onClick: () => void;
-  iconOnly?: boolean;
   primary?: boolean;
-  danger?: boolean;
   warn?: boolean;
 }
 
@@ -274,9 +353,7 @@ const ActionButton: React.FC<ActionButtonProps> = ({
   icon,
   label,
   onClick,
-  iconOnly,
   primary,
-  danger,
   warn,
 }) => {
   return (
@@ -285,38 +362,21 @@ const ActionButton: React.FC<ActionButtonProps> = ({
       title={label}
       aria-label={label}
       onClick={onClick}
-      className={`inline-flex items-center gap-1 rounded-md text-[12px] font-medium transition-colors cursor-pointer ${
-        iconOnly ? 'h-7 w-7 justify-center' : 'h-7 px-2'
+      className={`inline-flex h-7 items-center gap-1 rounded-md px-2 text-[12px] font-medium transition-colors cursor-pointer ${
+        warn ? '' : 'qf-icon-btn'
       }`}
       style={{
         backgroundColor: warn ? 'var(--warn-bg)' : 'transparent',
-        color: danger
-          ? 'var(--danger)'
-          : warn
-            ? 'var(--warn-fg)'
-            : primary
-              ? 'var(--accent)'
-              : 'var(--text-muted)',
-      }}
-      onMouseEnter={(e) => {
-        e.currentTarget.style.backgroundColor = danger
-          ? 'var(--danger-bg)'
-          : warn
-            ? 'var(--warn-bg)'
-            : 'var(--bg-hover)';
-        if (!danger && !warn && !primary) {
-          e.currentTarget.style.color = 'var(--text-primary)';
-        }
-      }}
-      onMouseLeave={(e) => {
-        e.currentTarget.style.backgroundColor = warn ? 'var(--warn-bg)' : 'transparent';
-        if (!danger && !warn && !primary) {
-          e.currentTarget.style.color = 'var(--text-muted)';
-        }
+        color: warn
+          ? 'var(--warn-fg)'
+          : primary
+            ? 'var(--accent)'
+            : 'var(--text-muted)',
+        border: warn ? '1px solid var(--warn-border)' : '1px solid transparent',
       }}
     >
       {icon}
-      {!iconOnly && <span>{label}</span>}
+      <span>{label}</span>
     </button>
   );
 };

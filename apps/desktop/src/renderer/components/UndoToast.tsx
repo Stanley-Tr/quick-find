@@ -1,11 +1,11 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { RotateCcw, X } from 'lucide-react';
 import { useI18n } from '../i18n/index.js';
 
 export interface UndoEntry {
   itemId: string;
   label: string;
-  expiresAt: number;
+  remainingMs: number;
 }
 
 export interface ToastNotice {
@@ -18,6 +18,7 @@ interface UndoToastProps {
   undoEntry: UndoEntry | null;
   notice: ToastNotice | null;
   onUndo: () => void;
+  onPauseUndo?: (paused: boolean) => void;
   onDismissNotice: () => void;
 }
 
@@ -25,33 +26,28 @@ export const UndoToast: React.FC<UndoToastProps> = ({
   undoEntry,
   notice,
   onUndo,
+  onPauseUndo,
   onDismissNotice,
 }) => {
   const { t } = useI18n();
-  const [remainingSec, setRemainingSec] = useState(5);
-
-  useEffect(() => {
-    if (!undoEntry) {
-      return;
-    }
-    const update = () => {
-      const secs = Math.max(1, Math.ceil((undoEntry.expiresAt - Date.now()) / 1000));
-      setRemainingSec(secs);
-    };
-    update();
-    const interval = setInterval(update, 250);
-    return () => clearInterval(interval);
-  }, [undoEntry]);
 
   if (!undoEntry && !notice) {
     return null;
   }
+
+  const remainingSec = undoEntry
+    ? Math.max(1, Math.ceil(undoEntry.remainingMs / 1000))
+    : 0;
 
   return (
     <div className="pointer-events-none fixed right-4 bottom-4 left-4 z-40 flex flex-col items-center gap-2">
       {undoEntry && (
         <div
           role="status"
+          onMouseEnter={() => onPauseUndo?.(true)}
+          onMouseLeave={() => onPauseUndo?.(false)}
+          onFocus={() => onPauseUndo?.(true)}
+          onBlur={() => onPauseUndo?.(false)}
           className="pointer-events-auto flex items-center gap-3 rounded-lg px-4 py-2.5 text-[12px] font-medium"
           style={{
             backgroundColor: 'var(--text-primary)',
@@ -65,7 +61,7 @@ export const UndoToast: React.FC<UndoToastProps> = ({
           <button
             type="button"
             onClick={onUndo}
-            className="tabular-nums inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[12px] font-semibold cursor-pointer"
+            className="tabular-nums inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[12px] font-semibold cursor-pointer"
             style={{
               backgroundColor: 'var(--accent)',
               color: 'var(--accent-fg)',
@@ -75,6 +71,9 @@ export const UndoToast: React.FC<UndoToastProps> = ({
             <span>
               {t('undoAction')} ({remainingSec}s)
             </span>
+            <kbd className="font-mono-path rounded bg-black/20 px-1 py-0.5 text-[10px] font-normal">
+              Ctrl+Z
+            </kbd>
           </button>
         </div>
       )}

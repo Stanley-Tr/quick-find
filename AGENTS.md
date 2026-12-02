@@ -49,9 +49,6 @@
   - **阶段 1**：pnpm Monorepo 初始化（`packages/core`、`packages/mcp-server`、`apps/desktop` 骨架）与 `@quick-find/core` 共享核心层（SQLite WAL/FK/迁移、路径/网址规范化、并发去重、N 层标签树强管控、搜索/排序/统计、文件重定位、JSON 备份恢复、7 天滚动快照）及 28 项 Vitest 单元测试全部通过并推送至 `main`。
   - **阶段 2**：`@quick-find/mcp-server` 标准 `stdio` 本机 MCP Server（12 个工具、`camelCase` 统一契约、`instructions` + 结构化 `{ code, message, details, hint }` 错误、`esbuild` 单文件 `dist/index.cjs` 打包且仅将 `better-sqlite3` 置为 external 兼容 `NODE_PATH`）及 5 项真实 `stdio` 协议级集成测试全部通过并推送至 `main`。
   - **阶段 3**：`apps/desktop`（Electron + React 19 + Tailwind v4 + 4 套语义主题 + 中英双语 + 宽/窄屏自适应 + `#` 标签联想 + 拖放去重 + 5 秒撤销 + 单实例锁/托盘/可配全局快捷键/失链巡检/WAL 实时刷新 + Windows NSIS 安装版与绿色便携压缩包 `electron-builder.yml` 双形态打包 + 6 项桌面模块测试 + `impeccable` polish/harden 收尾打磨）全部通过并推送至 `main`。
-- **已确认待执行的 UI 深度打磨计划（已固化进 `DESIGN.md`）**：
-  - **Batch 1（#1–#5）**：① 移除左侧虚线拖拽框；② 全局快捷键改为按键录制框（录制态 `Esc` 不关设置窗）；③ 标签树 hover 4 图标改为「右键菜单 + hover/focus 单一 `···`」；④ 卡片 7 按钮精简为「打开 / 定位文件夹 / 复制 + `···` 菜单」（失链保留醒目重定位）且隐藏 `打开 0 次`；⑤ 封装统一主题化 `SelectMenu` 替换全部 5 处原生 `<select>`。
-  - **Batch 2（N1–N5）**：① `N1` 搜索结果支持 `↓`/`↑` 选中 + `Enter` 打开 + `Ctrl+Enter` 定位文件夹；② `N2` 搜索框 `focus-within` 聚焦环 + 弹窗 Focus Trap + 未保存草稿防误点蒙层关闭 + 5 秒撤销支持 `Ctrl+Z` 与悬停暂停；③ `N3` 修复标签冲突合并按钮对比度、`linear-neutral` 次要文字对比度与顶栏按钮 hover 态；④ `N4` `showInFolder` 失败提示 + 设置页内置应用快捷键速查；⑤ `N5` 点击等宽路径胶囊改为一键复制路径/网址（标题与打开按钮负责打开）。
+  - **阶段 3.5（桌面端 UI 深度打磨 · Batch 1 `#1–#5` + Batch 2 `N1–N5`）**：沉淀 4 个深模块（`SelectMenu`、`ContextMenu`、`ShortcutRecorder` + `lib/shortcut.ts`、`useFocusTrap`）与 2 个状态 Hook（`useResultKeyboardNav`、`useUndoableRemove`），全部 5 处原生 `<select>` 替换完毕、左侧虚线框移除、标签树改右键 + `···`、卡片精简为 3 键 + `···` 并隐藏 `打开 0 次`、补齐搜索结果 `↓`/`↑`+`Enter` 键盘导航、搜索聚焦环、未保存草稿防误关、可暂停 `Ctrl+Z` 撤销、高对比合并按钮与设置页快捷键速查，全仓 45 项测试与生产构建全部通过并推送至 `main`。
 - **下一步**：
-  1. 按上述已固化的 `DESIGN.md` 规范，统一实现 Batch 1 + Batch 2 前端改造、跑通 typecheck/测试并复跑 `impeccable critique` 验收提分。
-  2. 在 Windows 实机验收 GitHub Actions 产出的 `QuickFind-Setup-0.1.0.exe` 与 `QuickFind-Portable-0.1.0-win-x64.zip`（A1–B3）。
+  1. 在 Windows 实机验收 GitHub Actions 产出的 `QuickFind-Setup-0.1.0.exe` 与 `QuickFind-Portable-0.1.0-win-x64.zip`（A1–B3）。

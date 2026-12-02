@@ -184,6 +184,28 @@ export const zhCN = {
   create: '创建',
   close: '关闭',
   loading: '加载中…',
+
+  // Desktop craft additions (Batch 1 & Batch 2)
+  sortAriaLabel: '排序方式',
+  moreActions: '更多操作',
+  tagActionsMenu: '标签操作菜单',
+  clickToCopyPath: '点击复制完整路径',
+  clickToCopyUrl: '点击复制完整网址',
+  showInFolderError: '无法在资源管理器中定位该文件，请检查磁盘或路径是否有效',
+  shortcutRecordingPrompt: '请按下组合键… (Esc 取消)',
+  shortcutNeedModifier: '请至少包含 Ctrl、Alt 或 Shift 修饰键',
+  shortcutUnsupportedKey: '不支持该按键，请换用字母、数字、空格或功能键',
+  shortcutResetDefault: '恢复默认快捷键 ({shortcut})',
+  inAppShortcutsTitle: '应用内常用快捷键',
+  inAppShortcutsDesc: '在主界面中随时使用的键盘速寻与导航按键',
+  shortcutDescFocusSearch: '聚焦搜索框',
+  shortcutDescNavResults: '上下选中结果',
+  shortcutDescOpenResult: '打开 / 定位目录',
+  shortcutDescHashTag: '搜索框内联想已有标签',
+  shortcutDescToggleSidebar: '收起 / 展开左侧栏',
+  shortcutDescAddItem: '添加新资料',
+  shortcutDescUndo: '5 秒内撤销移除',
+  shortcutDescOpenSettings: '打开设置',
 } as const;
 
 export type MessageKey = keyof typeof zhCN;

@@ -112,7 +112,7 @@ html[data-theme="linear-neutral"] {
   --border: #E4E4E7;
   --border-strong: #D4D4D8;
   --text-primary: #18181B;
-  --text-muted: #71717A;
+  --text-muted: #52525B;
   --accent: #18181B;
   --accent-hover: #27272A;
   --accent-fg: #FFFFFF;
@@ -243,6 +243,38 @@ button {
 
 .qf-card:hover {
   border-color: var(--border-strong);
+}
+
+.qf-card[data-active="true"] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 24%, transparent), var(--shadow-card);
+}
+
+.qf-search-wrap {
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.qf-search-wrap:focus-within {
+  border-color: var(--accent) !important;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+
+.qf-icon-btn:hover:not(:disabled) {
+  background-color: var(--bg-hover) !important;
+  color: var(--text-primary) !important;
+}
+
+.qf-select-trigger:hover:not(:disabled) {
+  border-color: var(--text-muted) !important;
+}
+
+.qf-nav-row:hover {
+  background-color: var(--bg-hover);
+}
+
+.qf-path-capsule:hover {
+  border-color: var(--border-strong) !important;
+  color: var(--text-primary) !important;
 }
 
 .qf-tree-action:hover {

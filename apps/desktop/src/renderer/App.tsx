@@ -17,16 +17,18 @@ import {
 import { AddEditItemModal } from './components/AddEditItemModal.js';
 import { EmptyState } from './components/EmptyState.js';
 import { ItemCard } from './components/ItemCard.js';
+import { SelectMenu } from './components/SelectMenu.js';
 import { SettingsModal } from './components/SettingsModal.js';
 import { Sidebar, type BuiltInView, type ViewCounts } from './components/Sidebar.js';
 import { TagManageModal, type TagModalAction } from './components/TagManageModal.js';
-import { UndoToast, type ToastNotice, type UndoEntry } from './components/UndoToast.js';
+import { UndoToast, type ToastNotice } from './components/UndoToast.js';
 import { I18nProvider, useI18n } from './i18n/index.js';
 import { getBridge } from './lib/bridge.js';
 import { parseSearchKeywords } from './lib/highlight.js';
+import { useResultKeyboardNav } from './lib/useResultKeyboardNav.js';
+import { useUndoableRemove } from './lib/useUndoableRemove.js';
 
 const WIDE_BREAKPOINT = 860;
-const UNDO_TIMEOUT_MS = 5000;
 
 function normalizePathForQuickLookup(rawPath: string): string {
   const unified = rawPath.trim().replaceAll('/', '\\').replace(/\\+/g, '\\').replace(/\\+$/, '');
@@ -43,11 +45,6 @@ function extractHashQuery(input: string): { active: boolean; token: string } {
 
 function stripTrailingHashToken(input: string): string {
   return input.replace(/(?:^|\s)#[^\s]*$/, '').trim();
-}
-
-interface PendingDelete {
-  item: ItemRecord;
-  timer: ReturnType<typeof setTimeout>;
 }
 
 const DesktopAppContent: React.FC<{
@@ -88,10 +85,7 @@ const DesktopAppContent: React.FC<{
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [windowDragActive, setWindowDragActive] = useState(false);
 
-  // 5-second Undo & toast notices
-  const pendingDeleteRef = useRef<PendingDelete | null>(null);
-  const [hiddenItemId, setHiddenItemId] = useState<string | null>(null);
-  const [undoEntry, setUndoEntry] = useState<UndoEntry | null>(null);
+  // Toast notices & refs
   const [notice, setNotice] = useState<ToastNotice | null>(null);
   const noticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
@@ -194,32 +188,24 @@ const DesktopAppContent: React.FC<{
     };
   }, [bridge, refreshAll, showNotice, t]);
 
-  // Flush any pending 5-second delete before window unload so removal isn't lost
-  const commitPendingDeleteNow = useCallback(async () => {
-    const pending = pendingDeleteRef.current;
-    if (!pending) {
-      return;
-    }
-    clearTimeout(pending.timer);
-    pendingDeleteRef.current = null;
-    setHiddenItemId(null);
-    setUndoEntry(null);
-    await bridge.removeItem(pending.item.id);
-    await refreshAll();
-  }, [bridge, refreshAll]);
+  const hasOpenModal = Boolean(addEditModal || tagModal || settingsOpen);
 
-  useEffect(() => {
-    const onBeforeUnload = (): void => {
-      const pending = pendingDeleteRef.current;
-      if (pending) {
-        clearTimeout(pending.timer);
-        pendingDeleteRef.current = null;
-        void bridge.removeItem(pending.item.id);
-      }
-    };
-    window.addEventListener('beforeunload', onBeforeUnload);
-    return () => window.removeEventListener('beforeunload', onBeforeUnload);
-  }, [bridge]);
+  const {
+    hiddenItemId,
+    undoEntry,
+    scheduleRemove: handleRemoveItemWithUndo,
+    undoRemove: handleUndoRemove,
+    setPaused: setUndoPaused,
+  } = useUndoableRemove({
+    disableCtrlZ: hasOpenModal,
+    onCommitRemove: useCallback(
+      async (itemId: string) => {
+        await bridge.removeItem(itemId);
+        await refreshAll();
+      },
+      [bridge, refreshAll],
+    ),
+  });
 
   // Global keyboard shortcuts (DESIGN.md §6)
   const toggleSidebar = useCallback(() => {
@@ -429,14 +415,17 @@ const DesktopAppContent: React.FC<{
     [bridge, handleDroppedPaths],
   );
 
-  const handleQuickPickFiles = useCallback(async () => {
-    const res = await bridge.pickFiles(true);
-    if (res.ok && res.data.length > 0) {
-      await handleDroppedPaths(res.data);
-    }
-  }, [bridge, handleDroppedPaths]);
-
   // Item actions
+  const handleShowInFolder = useCallback(
+    async (item: ItemRecord) => {
+      const res = await bridge.showInFolder(item.target);
+      if (!res.ok) {
+        showNotice(res.error.message || t('showInFolderError'), 'warn');
+      }
+    },
+    [bridge, showNotice, t],
+  );
+
   const handleRelocateItem = useCallback(
     async (item: ItemRecord) => {
       const picked = await bridge.pickRelocateFile(item.target);
@@ -491,41 +480,29 @@ const DesktopAppContent: React.FC<{
     [bridge, handleRelocateItem, loadItems, showNotice, t],
   );
 
-  const handleRemoveItemWithUndo = useCallback(
-    async (item: ItemRecord) => {
-      // Commit any prior pending delete first so rapid removals never drop deletes
-      await commitPendingDeleteNow();
-
-      const label = item.title.trim() || item.fileName || item.target;
-      setHiddenItemId(item.id);
-      setUndoEntry({
-        itemId: item.id,
-        label,
-        expiresAt: Date.now() + UNDO_TIMEOUT_MS,
-      });
-
-      const timer = setTimeout(() => {
-        pendingDeleteRef.current = null;
-        setHiddenItemId(null);
-        setUndoEntry(null);
-        void bridge.removeItem(item.id).then(() => refreshAll());
-      }, UNDO_TIMEOUT_MS);
-
-      pendingDeleteRef.current = { item, timer };
-    },
-    [bridge, commitPendingDeleteNow, refreshAll],
-  );
-
-  const handleUndoRemove = useCallback(() => {
-    const pending = pendingDeleteRef.current;
-    if (!pending) {
-      return;
-    }
-    clearTimeout(pending.timer);
-    pendingDeleteRef.current = null;
-    setHiddenItemId(null);
-    setUndoEntry(null);
-  }, []);
+  const { activeIndex: activeResultIndex } = useResultKeyboardNav({
+    itemCount: visibleItems.length,
+    hasSearchQuery: effectiveQuery.length > 0,
+    disabled: hasOpenModal || (hashState.active && hashMatches.length > 0),
+    onOpenIndex: useCallback(
+      (idx: number) => {
+        const target = visibleItems[idx];
+        if (target) {
+          void handleOpenItem(target);
+        }
+      },
+      [visibleItems, handleOpenItem],
+    ),
+    onShowInFolderIndex: useCallback(
+      (idx: number) => {
+        const target = visibleItems[idx];
+        if (target && target.type === 'file') {
+          void handleShowInFolder(target);
+        }
+      },
+      [visibleItems, handleShowInFolder],
+    ),
+  });
 
   const handleCheckBrokenNow = useCallback(async () => {
     const res = await bridge.checkBrokenFiles();
@@ -594,9 +571,16 @@ const DesktopAppContent: React.FC<{
         setDrawerOpen(false);
         setSettingsOpen(true);
       }}
-      onDropFiles={handleDropFileList}
-      onPickFilesQuickAdd={() => void handleQuickPickFiles()}
     />
+  );
+
+  const sortOptions = useMemo(
+    () => [
+      { value: 'recent_active' as SortBy, label: t('sortRecentActive') },
+      { value: 'most_used' as SortBy, label: t('sortMostUsed') },
+      { value: 'newest' as SortBy, label: t('sortNewest') },
+    ],
+    [t],
   );
 
   return (
@@ -661,7 +645,7 @@ const DesktopAppContent: React.FC<{
               onClick={toggleSidebar}
               title={t('toggleSidebarTooltip')}
               aria-label={t('toggleSidebarTooltip')}
-              className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition-colors cursor-pointer"
+              className="qf-icon-btn relative flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition-colors cursor-pointer"
               style={{
                 backgroundColor: 'var(--bg-card)',
                 border: '1px solid var(--border)',
@@ -681,7 +665,7 @@ const DesktopAppContent: React.FC<{
             {/* Pure Search Box (no tag chips inside) + `#` keyboard tag autocomplete popover */}
             <div className="relative min-w-0 flex-1">
               <div
-                className="flex h-9 items-center gap-2 rounded-lg px-3"
+                className="qf-search-wrap flex h-9 items-center gap-2 rounded-lg px-3"
                 style={{
                   backgroundColor: 'var(--bg-input)',
                   border: '1px solid var(--border-strong)',
@@ -690,6 +674,7 @@ const DesktopAppContent: React.FC<{
                 <Search size={15} className="shrink-0" style={{ color: 'var(--text-muted)' }} />
                 <input
                   ref={searchInputRef}
+                  data-qf-search="true"
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
@@ -728,7 +713,7 @@ const DesktopAppContent: React.FC<{
                     type="button"
                     aria-label={t('clearFilters')}
                     onClick={() => setSearchQuery('')}
-                    className="flex h-5 w-5 shrink-0 items-center justify-center rounded cursor-pointer"
+                    className="qf-icon-btn flex h-5 w-5 shrink-0 items-center justify-center rounded transition-colors cursor-pointer"
                     style={{ color: 'var(--text-muted)' }}
                   >
                     <X size={13} />
@@ -814,28 +799,16 @@ const DesktopAppContent: React.FC<{
               )}
             </div>
 
-            {/* Sort selector */}
-            <div className="relative hidden shrink-0 items-center sm:flex">
-              <ArrowDownWideNarrow
-                size={13}
-                className="pointer-events-none absolute left-2.5"
-                style={{ color: 'var(--text-muted)' }}
-              />
-              <select
-                aria-label="Sort"
+            {/* Themed Sort selector (#5) */}
+            <div className="hidden shrink-0 items-center sm:flex">
+              <SelectMenu<SortBy>
                 value={sortBy}
-                onChange={(e) => setSortBy(e.target.value as SortBy)}
-                className="h-9 rounded-lg pr-2.5 pl-7 text-[12px] font-medium cursor-pointer"
-                style={{
-                  backgroundColor: 'var(--bg-card)',
-                  border: '1px solid var(--border)',
-                  color: 'var(--text-primary)',
-                }}
-              >
-                <option value="recent_active">{t('sortRecentActive')}</option>
-                <option value="most_used">{t('sortMostUsed')}</option>
-                <option value="newest">{t('sortNewest')}</option>
-              </select>
+                options={sortOptions}
+                onChange={setSortBy}
+                ariaLabel={t('sortAriaLabel')}
+                icon={<ArrowDownWideNarrow size={13} />}
+                align="right"
+              />
             </div>
 
             {/* Primary + Add button */}
@@ -860,7 +833,7 @@ const DesktopAppContent: React.FC<{
                 title={t('settingsTooltip')}
                 aria-label={t('settingsTooltip')}
                 onClick={() => setSettingsOpen(true)}
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition-colors cursor-pointer"
+                className="qf-icon-btn flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition-colors cursor-pointer"
                 style={{
                   backgroundColor: 'var(--bg-card)',
                   border: '1px solid var(--border)',
@@ -944,26 +917,19 @@ const DesktopAppContent: React.FC<{
             </div>
           )}
 
-          {/* Compact sort selector row on narrow screens (< 640px) */}
+          {/* Compact themed sort selector row on narrow screens (< 640px) */}
           <div className="mt-2 flex items-center justify-between sm:hidden">
             <span className="tabular-nums text-[11px]" style={{ color: 'var(--text-muted)' }}>
               {t('filterResultCount', { count: visibleItems.length })}
             </span>
-            <select
-              aria-label="Sort"
+            <SelectMenu<SortBy>
               value={sortBy}
-              onChange={(e) => setSortBy(e.target.value as SortBy)}
-              className="rounded-md px-2 py-1 text-[12px]"
-              style={{
-                backgroundColor: 'var(--bg-card)',
-                border: '1px solid var(--border)',
-                color: 'var(--text-primary)',
-              }}
-            >
-              <option value="recent_active">{t('sortRecentActive')}</option>
-              <option value="most_used">{t('sortMostUsed')}</option>
-              <option value="newest">{t('sortNewest')}</option>
-            </select>
+              options={sortOptions}
+              onChange={setSortBy}
+              ariaLabel={t('sortAriaLabel')}
+              compact
+              align="right"
+            />
           </div>
         </header>
 
@@ -983,17 +949,16 @@ const DesktopAppContent: React.FC<{
             />
           ) : (
             <div className="mx-auto max-w-4xl space-y-2.5 pb-12">
-              {visibleItems.map((item) => (
+              {visibleItems.map((item, idx) => (
                 <ItemCard
                   key={item.id}
                   item={item}
                   keywords={highlightKeywords}
                   isBroken={brokenIds.has(item.id)}
+                  isActive={activeResultIndex === idx}
                   selectedTagIds={selectedTagIds}
                   onOpen={(targetItem) => void handleOpenItem(targetItem)}
-                  onShowInFolder={(targetItem) =>
-                    void bridge.showInFolder(targetItem.target)
-                  }
+                  onShowInFolder={(targetItem) => void handleShowInFolder(targetItem)}
                   onCopyTarget={(targetItem) => {
                     void bridge.copyText(targetItem.target);
                   }}
@@ -1080,6 +1045,7 @@ const DesktopAppContent: React.FC<{
         undoEntry={undoEntry}
         notice={notice}
         onUndo={handleUndoRemove}
+        onPauseUndo={setUndoPaused}
         onDismissNotice={() => setNotice(null)}
       />
     </div>
